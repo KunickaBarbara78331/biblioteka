@@ -5,7 +5,6 @@ const PAGE_SIZE = 20;
 const statusBox = document.querySelector('#status');
 const booksSection = document.querySelector('#books-section');
 const booksStatus = document.querySelector('#books-status');
-const authorFilter = document.querySelector('#author-filter');
 const titleSearch = document.querySelector('#title-search');
 const rangeInfo = document.querySelector('#range-info');
 const pagination = document.querySelector('#pagination');
@@ -175,7 +174,6 @@ function saveStateToUrl(mode) {
 }
 
 function syncControls() {
-    authorFilter.value = state.authorId;
     titleSearch.value = state.search;
 }
 
@@ -243,17 +241,32 @@ function renderRangeInfo() {
     rangeInfo.textContent = `Książki ${from}-${to} z ${state.total}`;
 }
 
+function authorItem(name, id, count) {
+    const button = el('button', undefined, 'author-link');
+    button.type = 'button';
+    button.dataset.id = id;
+    button.append(el('span', name), el('span', count, 'count'));
+    const li = el('li');
+    li.append(button);
+    return li;
+}
+
 function renderAuthors(authors) {
-    const list = document.querySelector('#authors-list');
-    list.replaceChildren();
-    authors.forEach((author) => {
-        const text = author.country ? `${author.name} (${author.country})` : author.name;
-        const button = el('button', text, 'author-link');
-        button.type = 'button';
-        button.dataset.id = author.id;
-        const li = el('li');
-        li.append(button);
-        list.append(li);
+    const total = authors.reduce((sum, author) => sum + author.books[0].count, 0);
+    document.querySelector('#authors-list').replaceChildren(
+        authorItem('Wszyscy autorzy', '', total),
+        ...authors.map((author) => authorItem(author.name, String(author.id), author.books[0].count)),
+    );
+    markActiveAuthor();
+}
+
+function markActiveAuthor() {
+    document.querySelectorAll('#authors-list .author-link').forEach((button) => {
+        if (button.dataset.id === state.authorId) {
+            button.setAttribute('aria-current', 'true');
+        } else {
+            button.removeAttribute('aria-current');
+        }
     });
 }
 
@@ -273,21 +286,35 @@ let currentAuthor = null;
 
 async function showAuthor(id) {
     try {
-        const result = await api(`authors?id=eq.${id}&select=id,name,country,books(title,year)&books.order=year`);
+        const result = await api(`authors?id=eq.${id}&select=id,name,country,books(count)`);
         const author = result[0];
+        if (!author) {
+            detailsSection.hidden = true;
+            return;
+        }
         currentAuthor = author;
         document.querySelector('#author-name').textContent = author.name;
-        document.querySelector('#author-country').textContent = author.country || '';
-        const list = document.querySelector('#author-books');
-        list.replaceChildren();
-        author.books.forEach((book) => {
-            list.append(el('li', `${book.title} (${book.year})`));
-        });
+        const count = `książek: ${author.books[0].count}`;
+        document.querySelector('#author-country').textContent = author.country ? `${author.country} · ${count}` : count;
         detailsSection.hidden = false;
     } catch (error) {
         console.error(error);
         alert('Nie udało się pobrać szczegółów autora.');
     }
+}
+
+function showSelectedAuthor() {
+    markActiveAuthor();
+    if (state.authorId) {
+        showAuthor(state.authorId);
+    } else {
+        detailsSection.hidden = true;
+    }
+}
+
+async function refreshAll() {
+    await Promise.all([loadAuthors(), loadBooks()]);
+    if (state.authorId) await showAuthor(state.authorId);
 }
 
 let currentBooks = new Map();
@@ -365,11 +392,9 @@ async function loadBooks() {
 
 async function loadAuthors() {
     try {
-        const authors = await api('authors?select=*&order=name');
+        const authors = await api('authors?select=id,name,country,books(count)&order=name');
         renderAuthors(authors);
-        renderAuthorOptions(authorFilter, authors, 'Wszyscy autorzy');
         renderAuthorOptions(document.querySelector('#book-author-input'), authors, 'Wybierz autora');
-        authorFilter.value = state.authorId;
         statusBox.hidden = true;
     } catch (error) {
         console.error(error);
@@ -377,13 +402,6 @@ async function loadAuthors() {
         statusBox.classList.add('error');
     }
 }
-
-authorFilter.addEventListener('change', () => {
-    state.authorId = authorFilter.value;
-    state.page = 1;
-    saveStateToUrl('push');
-    loadBooks();
-});
 
 let searchTimer;
 titleSearch.addEventListener('input', () => {
@@ -410,17 +428,18 @@ pagination.addEventListener('click', (event) => {
 window.addEventListener('popstate', () => {
     readStateFromUrl();
     syncControls();
+    showSelectedAuthor();
     loadBooks();
 });
 
 document.querySelector('#authors-list').addEventListener('click', (event) => {
     const button = event.target.closest('.author-link');
     if (!button) return;
-    showAuthor(button.dataset.id);
-});
-
-document.querySelector('#close-details').addEventListener('click', () => {
-    detailsSection.hidden = true;
+    state.authorId = button.dataset.id;
+    state.page = 1;
+    saveStateToUrl('push');
+    showSelectedAuthor();
+    loadBooks();
 });
 
 document.querySelector('#edit-author').addEventListener('click', () => {
@@ -444,7 +463,7 @@ document.querySelector('#delete-author').addEventListener('click', async () => {
             saveStateToUrl('replace');
         }
         setFormMessage(authorForm, `Usunięto autora: ${currentAuthor.name}.`);
-        await Promise.all([loadAuthors(), loadBooks()]);
+        await refreshAll();
     } catch (error) {
         console.error(error);
         if (error.code === '23503') {
@@ -486,13 +505,7 @@ authorForm.addEventListener('submit', async (event) => {
         }
         stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
         setFormMessage(authorForm, editId ? `Zapisano zmiany: ${saved.name}.` : `Dodano autora: ${saved.name}.`);
-        await loadAuthors();
-        if (editId) {
-            await loadBooks();
-            if (!detailsSection.hidden) {
-                await showAuthor(saved.id);
-            }
-        }
+        await refreshAll();
     } catch (error) {
         console.error(error);
         setFormMessage(authorForm, 'Nie udało się zapisać autora. Spróbuj ponownie.', true);
@@ -528,7 +541,7 @@ bookForm.addEventListener('submit', async (event) => {
         }
         stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
         setFormMessage(bookForm, editId ? `Zapisano zmiany: ${saved.title}.` : `Dodano książkę: ${saved.title}.`);
-        await loadBooks();
+        await refreshAll();
     } catch (error) {
         console.error(error);
         setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
@@ -562,7 +575,7 @@ document.querySelector('#books-list').addEventListener('click', async (event) =>
         if (bookForm.dataset.editId === String(book.id)) {
             stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
         }
-        await loadBooks();
+        await refreshAll();
     } catch (error) {
         console.error(error);
         alert('Nie udało się usunąć książki.');
@@ -589,4 +602,5 @@ showTheme(document.documentElement.dataset.theme);
 readStateFromUrl();
 saveStateToUrl('replace');
 syncControls();
+showSelectedAuthor();
 Promise.all([loadAuthors(), loadBooks()]);

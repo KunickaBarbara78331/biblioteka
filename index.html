@@ -1,89 +1,93 @@
 <!DOCTYPE html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biblioteka</title>
-    <link rel="icon" href="data:,">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="./style.css">
-    <script>
-        document.documentElement.dataset.theme = localStorage.getItem('theme')
-            ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    </script>
-    <script src="./script.js" defer></script>
-</head>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Biblioteka</title>
+        <link rel="icon" href="data:,">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap">
+        <link rel="stylesheet" href="./style.css">
+        <script>
+            document.documentElement.dataset.theme = localStorage.getItem('theme')
+                ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        </script>
+        <script src="./script.js" defer></script>
+    </head>
 <body>
-    <header>
-        <h1>Biblioteka</h1>
-        <p>Autorzy i książki fantastyki</p>
-        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Włącz tryb ciemny">&#x263E;</button>
+    <header class="topbar">
+        <h1 class="logo"><a href="./"><span class="logo-mark" aria-hidden="true">B</span>Biblioteka</a></h1>
+        <div class="search">
+            <label for="title-search" class="visually-hidden">Szukaj po tytule</label>
+            <input type="search" id="title-search" placeholder="Szukaj po tytule, np. Diuna">
+        </div>
+        <div class="topbar-actions">
+            <button type="button" id="theme-toggle" class="icon-btn" aria-label="Włącz tryb ciemny">&#x263E;</button>
+            <a class="button primary" href="#book-form">+<span class="button-label"> Dodaj książkę</span></a>
+        </div>
     </header>
 
-    <main>
-        <p id="status" class="status" role="status" aria-live="polite">Ładowanie danych…</p>
-
-        <section id="authors-section">
-            <h2>Autorzy</h2>
+    <div class="layout">
+        <nav class="sidebar" aria-labelledby="authors-heading">
+            <h2 id="authors-heading">Autorzy</h2>
             <ul id="authors-list"></ul>
+            <a class="sidebar-add" href="#author-form">+ Nowy autor</a>
+        </nav>
+
+        <main>
+            <p id="status" class="status" role="status" aria-live="polite">Ładowanie danych…</p>
+
             <section id="author-details" hidden>
-                <h3 id="author-name"></h3>
+                <h2 id="author-name"></h2>
                 <p id="author-country" class="muted"></p>
-                <ul id="author-books"></ul>
                 <button type="button" id="edit-author">Edytuj autora</button>
                 <button type="button" id="delete-author">Usuń autora</button>
-                <button type="button" id="close-details">Zamknij</button>
             </section>
-            <form id="author-form" class="form" novalidate>
-                <h3>Dodaj autora</h3>
-                <label for="author-name-input">Imię i nazwisko</label>
-                <input id="author-name-input" name="name" required maxlength="100" aria-describedby="author-name-error">
-                <p id="author-name-error" class="field-error" data-error-for="name"></p>
-                <label for="author-country-input">Kraj (opcjonalnie)</label>
-                <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
-                <p id="author-country-error" class="field-error" data-error-for="country"></p>
-                <button type="submit">Dodaj autora</button>
-                <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
-                <p class="form-message" role="status" aria-live="polite"></p>
-            </form>
-        </section>
 
-        <section id="books-section">
-            <h2>Książki</h2>
-            <form id="book-form" class="form" novalidate>
-                <h3>Dodaj książkę</h3>
-                <label for="book-title-input">Tytuł</label>
-                <input id="book-title-input" name="title" required maxlength="200" aria-describedby="book-title-error">
-                <p id="book-title-error" class="field-error" data-error-for="title"></p>
-                <label for="book-year-input">Rok wydania</label>
-                <input id="book-year-input" name="year" type="number" required min="1" step="1" aria-describedby="book-year-error">
-                <p id="book-year-error" class="field-error" data-error-for="year"></p>
-                <label for="book-author-input">Autor</label>
-                <select id="book-author-input" name="author_id" required aria-describedby="book-author-error">
-                    <option value="">Wybierz autora</option>
-                </select>
-                <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
-                <button type="submit">Dodaj książkę</button>
-                <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
-                <p class="form-message" role="status" aria-live="polite"></p>
-            </form>
-            <div class="controls">
-                <label for="author-filter">Autor</label>
-                <select id="author-filter">
-                    <option value="">Wszyscy autorzy</option>
-                </select>
-                <label for="title-search">Tytuł</label>
-                <input type="search" id="title-search" placeholder="Szukaj po tytule">
-            </div>
-            <p id="books-status" class="status" role="status" aria-live="polite"></p>
-            <ul id="books-list"></ul>
-            <p id="range-info" class="muted"></p>
-            <nav class="pagination" aria-label="Strony listy książek">
-                <ul id="pagination"></ul>
-            </nav>
-        </section>
-    </main>
+            <section id="books-section">
+                <h2>Książki</h2>
+                <p id="books-status" class="status" role="status" aria-live="polite"></p>
+                <ul id="books-list"></ul>
+                <p id="range-info" class="muted"></p>
+                <nav class="pagination" aria-label="Strony listy książek">
+                    <ul id="pagination"></ul>
+                </nav>
+            </section>
+
+            <section class="forms">
+                <form id="book-form" class="form" novalidate>
+                    <h3>Dodaj książkę</h3>
+                    <label for="book-title-input">Tytuł</label>
+                    <input id="book-title-input" name="title" required maxlength="200" aria-describedby="book-title-error">
+                    <p id="book-title-error" class="field-error" data-error-for="title"></p>
+                    <label for="book-year-input">Rok wydania</label>
+                    <input id="book-year-input" name="year" type="number" required min="1" step="1" aria-describedby="book-year-error">
+                    <p id="book-year-error" class="field-error" data-error-for="year"></p>
+                    <label for="book-author-input">Autor</label>
+                    <select id="book-author-input" name="author_id" required aria-describedby="book-author-error">
+                        <option value="">Wybierz autora</option>
+                    </select>
+                    <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
+                    <button type="submit">Dodaj książkę</button>
+                    <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
+                    <p class="form-message" role="status" aria-live="polite"></p>
+                </form>
+
+                <form id="author-form" class="form" novalidate>
+                    <h3>Dodaj autora</h3>
+                    <label for="author-name-input">Imię i nazwisko</label>
+                    <input id="author-name-input" name="name" required maxlength="100" aria-describedby="author-name-error">
+                    <p id="author-name-error" class="field-error" data-error-for="name"></p>
+                    <label for="author-country-input">Kraj (opcjonalnie)</label>
+                    <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
+                    <p id="author-country-error" class="field-error" data-error-for="country"></p>
+                    <button type="submit">Dodaj autora</button>
+                    <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
+                    <p class="form-message" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+        </main>
+    </div>
 </body>
 </html>
