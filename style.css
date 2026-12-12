@@ -57,3 +57,16 @@ input[aria-invalid="true"],
 select[aria-invalid="true"] {
     border: 2px solid #b00020;
 }
+
+.book-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+button.small {
+    font-size: 0.8rem;
+    padding: 0.1rem 0.5rem;
+}

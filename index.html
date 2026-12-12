@@ -24,6 +24,8 @@
                 <h3 id="author-name"></h3>
                 <p id="author-country" class="muted"></p>
                 <ul id="author-books"></ul>
+                <button type="button" id="edit-author">Edytuj autora</button>
+                <button type="button" id="delete-author">Usuń autora</button>
                 <button type="button" id="close-details">Zamknij</button>
             </section>
             <form id="author-form" class="form" novalidate>
@@ -35,6 +37,7 @@
                 <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
                 <p id="author-country-error" class="field-error" data-error-for="country"></p>
                 <button type="submit">Dodaj autora</button>
+                <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
                 <p class="form-message" role="status" aria-live="polite"></p>
             </form>
         </section>
@@ -55,6 +58,7 @@
                 </select>
                 <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
                 <button type="submit">Dodaj książkę</button>
+                <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
                 <p class="form-message" role="status" aria-live="polite"></p>
             </form>
             <div class="controls">

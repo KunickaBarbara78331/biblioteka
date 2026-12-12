@@ -72,6 +72,29 @@ function setFormMessage(form, text, isError) {
     box.classList.toggle('error', Boolean(isError));
 }
 
+function startEdit(form, id, values, title) {
+    form.dataset.editId = id;
+    Object.entries(values).forEach(([name, value]) => {
+        form.elements[name].value = value ?? '';
+    });
+    form.querySelector('h3').textContent = title;
+    form.querySelector('button[type="submit"]').textContent = 'Zapisz zmiany';
+    form.querySelector('.cancel-edit').hidden = false;
+    showErrors(form, {});
+    setFormMessage(form, '');
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    form.elements[Object.keys(values)[0]].focus();
+}
+
+function stopEdit(form, title, buttonLabel) {
+    delete form.dataset.editId;
+    form.reset();
+    form.querySelector('h3').textContent = title;
+    form.querySelector('button[type="submit"]').textContent = buttonLabel;
+    form.querySelector('.cancel-edit').hidden = true;
+    showErrors(form, {});
+}
+
 function validateAuthor(data) {
     const errors = {};
     if (data.name.length < 2) {
@@ -246,11 +269,13 @@ function renderAuthorOptions(select, authors, placeholder) {
 }
 
 const detailsSection = document.querySelector('#author-details');
+let currentAuthor = null;
 
 async function showAuthor(id) {
     try {
-        const result = await api(`authors?id=eq.${id}&select=name,country,books(title,year)&books.order=year`);
+        const result = await api(`authors?id=eq.${id}&select=id,name,country,books(title,year)&books.order=year`);
         const author = result[0];
+        currentAuthor = author;
         document.querySelector('#author-name').textContent = author.name;
         document.querySelector('#author-country').textContent = author.country || '';
         const list = document.querySelector('#author-books');
@@ -265,15 +290,30 @@ async function showAuthor(id) {
     }
 }
 
+let currentBooks = new Map();
+
+function actionButton(label, action, id) {
+    const button = el('button', label, 'small');
+    button.type = 'button';
+    button.dataset.action = action;
+    button.dataset.id = id;
+    return button;
+}
+
 function renderBooks(books) {
     const list = document.querySelector('#books-list');
     list.replaceChildren();
+    currentBooks = new Map(books.map((book) => [book.id, book]));
     books.forEach((book) => {
-        const text = `${book.title} (${book.year}), ${book.authors.name}`;
-        list.append(el('li', text));
+        const li = el('li', undefined, 'book-item');
+        li.append(
+            el('span', `${book.title} (${book.year}), ${book.authors.name}`),
+            actionButton('Edytuj', 'edit', book.id),
+            actionButton('Usuń', 'delete', book.id),
+        );
+        list.append(li);
     });
 }
-
 function buildBooksQuery() {
     const params = new URLSearchParams({
         select: '*,authors(name)',
@@ -383,8 +423,44 @@ document.querySelector('#close-details').addEventListener('click', () => {
     detailsSection.hidden = true;
 });
 
+document.querySelector('#edit-author').addEventListener('click', () => {
+    startEdit(authorForm, currentAuthor.id, {
+        name: currentAuthor.name,
+        country: currentAuthor.country,
+    }, `Edytuj autora: ${currentAuthor.name}`);
+});
+
+document.querySelector('#delete-author').addEventListener('click', async () => {
+    if (!confirm(`Usunąć autora „${currentAuthor.name}”?`)) return;
+    try {
+        await apiSend(`authors?id=eq.${currentAuthor.id}`, 'DELETE');
+        detailsSection.hidden = true;
+        if (authorForm.dataset.editId === String(currentAuthor.id)) {
+            stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
+        }
+        if (state.authorId === String(currentAuthor.id)) {
+            state.authorId = '';
+            state.page = 1;
+            saveStateToUrl('replace');
+        }
+        setFormMessage(authorForm, `Usunięto autora: ${currentAuthor.name}.`);
+        await Promise.all([loadAuthors(), loadBooks()]);
+    } catch (error) {
+        console.error(error);
+        if (error.code === '23503') {
+            setFormMessage(authorForm, 'Nie można usunąć autora, który ma książki. Najpierw usuń je lub przypisz innemu autorowi.', true);
+        } else {
+            setFormMessage(authorForm, 'Nie udało się usunąć autora. Spróbuj ponownie.', true);
+        }
+    }
+});
+
 const authorForm = document.querySelector('#author-form');
 
+authorForm.querySelector('.cancel-edit').addEventListener('click', () => {
+    stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
+    setFormMessage(authorForm, '');
+});
 authorForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(authorForm);
@@ -400,13 +476,23 @@ authorForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     setFormMessage(authorForm, 'Zapisywanie…');
     try {
-        const [created] = await apiSend('authors', 'POST', {
-            name: data.name,
-            country: data.country || null,
-        });
-        authorForm.reset();
-        setFormMessage(authorForm, `Dodano autora: ${created.name}.`);
+        const editId = authorForm.dataset.editId;
+        const payload = { name: data.name, country: data.country || null };
+        const [saved] = editId
+            ? await apiSend(`authors?id=eq.${editId}`, 'PATCH', payload)
+            : await apiSend('authors', 'POST', payload);
+        if (!saved) {
+            throw new Error('Rekord nie istnieje');
+        }
+        stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
+        setFormMessage(authorForm, editId ? `Zapisano zmiany: ${saved.name}.` : `Dodano autora: ${saved.name}.`);
         await loadAuthors();
+        if (editId) {
+            await loadBooks();
+            if (!detailsSection.hidden) {
+                await showAuthor(saved.id);
+            }
+        }
     } catch (error) {
         console.error(error);
         setFormMessage(authorForm, 'Nie udało się zapisać autora. Spróbuj ponownie.', true);
@@ -432,19 +518,54 @@ bookForm.addEventListener('submit', async (event) => {
     button.disabled = true;
     setFormMessage(bookForm, 'Zapisywanie…');
     try {
-        const [created] = await apiSend('books', 'POST', {
-            title: data.title,
-            year: data.year,
-            author_id: data.author_id,
-        });
-        bookForm.reset();
-        setFormMessage(bookForm, `Dodano książkę: ${created.title}.`);
+        const editId = bookForm.dataset.editId;
+        const payload = { title: data.title, year: data.year, author_id: data.author_id };
+        const [saved] = editId
+            ? await apiSend(`books?id=eq.${editId}`, 'PATCH', payload)
+            : await apiSend('books', 'POST', payload);
+        if (!saved) {
+            throw new Error('Rekord nie istnieje');
+        }
+        stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
+        setFormMessage(bookForm, editId ? `Zapisano zmiany: ${saved.title}.` : `Dodano książkę: ${saved.title}.`);
         await loadBooks();
     } catch (error) {
         console.error(error);
         setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
     } finally {
         button.disabled = false;
+    }
+});
+
+bookForm.querySelector('.cancel-edit').addEventListener('click', () => {
+    stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
+    setFormMessage(bookForm, '');
+});
+
+document.querySelector('#books-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const book = currentBooks.get(Number(button.dataset.id));
+
+    if (button.dataset.action === 'edit') {
+        startEdit(bookForm, book.id, {
+            title: book.title,
+            year: book.year,
+            author_id: book.author_id,
+        }, `Edytuj książkę: ${book.title}`);
+        return;
+    }
+
+    if (!confirm(`Usunąć książkę „${book.title}”?`)) return;
+    try {
+        await apiSend(`books?id=eq.${book.id}`, 'DELETE');
+        if (bookForm.dataset.editId === String(book.id)) {
+            stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
+        }
+        await loadBooks();
+    } catch (error) {
+        console.error(error);
+        alert('Nie udało się usunąć książki.');
     }
 });
 
