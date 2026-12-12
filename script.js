@@ -55,6 +55,77 @@ async function apiWithCount(path, signal) {
   return { rows, total };
 }
 
+function showErrors(form, errors) {
+  form.querySelectorAll('[data-error-for]').forEach((box) => {
+    const field = box.dataset.errorFor;
+    const message = errors[field] || '';
+    box.textContent = message;
+    form.elements[field].setAttribute('aria-invalid', message ? 'true' : 'false');
+  });
+  const firstField = Object.keys(errors)[0];
+  if (firstField) form.elements[firstField].focus();
+}
+
+function setFormMessage(form, text, isError) {
+  const box = form.querySelector('.form-message');
+  box.textContent = text;
+  box.classList.toggle('error', Boolean(isError));
+}
+
+function validateAuthor(data) {
+  const errors = {};
+  if (data.name.length < 2) {
+    errors.name = 'Podaj imię i nazwisko (co najmniej 2 znaki).';
+  } else if (data.name.length > 100) {
+    errors.name = 'Imię i nazwisko może mieć najwyżej 100 znaków.';
+  }
+  if (data.country.length > 60) {
+    errors.country = 'Nazwa kraju może mieć najwyżej 60 znaków.';
+  }
+
+  return errors;
+}
+
+function validateBook(data) {
+  const errors = {};
+  if (data.title.length < 2) {
+    errors.title = 'Podaj tytuł (co najmniej 2 znaki).';
+  } else if (data.title.length > 200) {
+    errors.title = 'Tytuł może mieć najwyżej 200 znaków.';
+  }
+  const currentYear = new Date().getFullYear();
+  if (data.year === 0) {
+    errors.year = 'Podaj rok wydania.';
+  } else if (!Number.isInteger(data.year) || data.year < 1 || data.year > currentYear) {
+    errors.year = `Rok wydania musi być liczbą całkowitą między 1 a ${currentYear}.`;
+  }
+  if (!data.author_id) {
+    errors.author_id = 'Wybierz autora.';
+  }
+
+  return errors;
+}
+
+async function apiSend(path, method, body) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    const error = new Error(details.message || `HTTP ${response.status}`);
+    error.status = response.status;
+    error.code = details.code;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
+}
+
 function readStateFromUrl() {
   const params = new URLSearchParams(window.location.search);
   state.authorId = params.get('author') || '';
@@ -163,11 +234,14 @@ function renderAuthors(authors) {
   });
 }
 
-function renderAuthorFilter(authors) {
+function renderAuthorOptions(select, authors, placeholder) {
+  const first = el('option', placeholder);
+  first.value = '';
+  select.replaceChildren(first);
   authors.forEach((author) => {
     const option = el('option', author.name);
     option.value = author.id;
-    authorFilter.append(option);
+    select.append(option);
   });
 }
 
@@ -253,7 +327,8 @@ async function loadAuthors() {
   try {
     const authors = await api('authors?select=*&order=name');
     renderAuthors(authors);
-    renderAuthorFilter(authors);
+    renderAuthorOptions(authorFilter, authors, 'Wszyscy autorzy');
+    renderAuthorOptions(document.querySelector('#book-author-input'), authors, 'Wybierz autora');
     authorFilter.value = state.authorId;
     statusBox.hidden = true;
   } catch (error) {
@@ -306,6 +381,71 @@ document.querySelector('#authors-list').addEventListener('click', (event) => {
 
 document.querySelector('#close-details').addEventListener('click', () => {
   detailsSection.hidden = true;
+});
+
+const authorForm = document.querySelector('#author-form');
+
+authorForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const formData = new FormData(authorForm);
+  const data = {
+    name: formData.get('name').trim(),
+    country: formData.get('country').trim(),
+  };
+  const errors = validateAuthor(data);
+  showErrors(authorForm, errors);
+  if (Object.keys(errors).length > 0) return;
+
+  const button = authorForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setFormMessage(authorForm, 'Zapisywanie…');
+  try {
+    const [created] = await apiSend('authors', 'POST', {
+      name: data.name,
+      country: data.country || null,
+    });
+    authorForm.reset();
+    setFormMessage(authorForm, `Dodano autora: ${created.name}.`);
+    await loadAuthors();
+  } catch (error) {
+    console.error(error);
+    setFormMessage(authorForm, 'Nie udało się zapisać autora. Spróbuj ponownie.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+const bookForm = document.querySelector('#book-form');
+bookForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const formData = new FormData(bookForm);
+  const data = {
+    title: formData.get('title').trim(),
+    year: Number(formData.get('year')),
+    author_id: Number(formData.get('author_id')),
+  };
+  const errors = validateBook(data);
+  showErrors(bookForm, errors);
+  if (Object.keys(errors).length > 0) return;
+
+  const button = bookForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setFormMessage(bookForm, 'Zapisywanie…');
+  try {
+    const [created] = await apiSend('books', 'POST', {
+      title: data.title,
+      year: data.year,
+      author_id: data.author_id,
+    });
+    bookForm.reset();
+    setFormMessage(bookForm, `Dodano książkę: ${created.title}.`);
+    await loadBooks();
+  } catch (error) {
+    console.error(error);
+    setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 readStateFromUrl();

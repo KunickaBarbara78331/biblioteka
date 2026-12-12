@@ -26,10 +26,37 @@
         <ul id="author-books"></ul>
         <button type="button" id="close-details">Zamknij</button>
       </section>
+      <form id="author-form" class="form" novalidate>
+        <h3>Dodaj autora</h3>
+        <label for="author-name-input">Imię i nazwisko</label>
+        <input id="author-name-input" name="name" required maxlength="100" aria-describedby="author-name-error">
+        <p id="author-name-error" class="field-error" data-error-for="name"></p>
+        <label for="author-country-input">Kraj (opcjonalnie)</label>
+        <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
+        <p id="author-country-error" class="field-error" data-error-for="country"></p>
+        <button type="submit">Dodaj autora</button>
+        <p class="form-message" role="status" aria-live="polite"></p>
+      </form>
     </section>
 
     <section id="books-section">
       <h2>Książki</h2>
+      <form id="book-form" class="form" novalidate>
+        <h3>Dodaj książkę</h3>
+        <label for="book-title-input">Tytuł</label>
+        <input id="book-title-input" name="title" required maxlength="200" aria-describedby="book-title-error">
+        <p id="book-title-error" class="field-error" data-error-for="title"></p>
+        <label for="book-year-input">Rok wydania</label>
+        <input id="book-year-input" name="year" type="number" required min="1" step="1" aria-describedby="book-year-error">
+        <p id="book-year-error" class="field-error" data-error-for="year"></p>
+        <label for="book-author-input">Autor</label>
+        <select id="book-author-input" name="author_id" required aria-describedby="book-author-error">
+          <option value="">Wybierz autora</option>
+        </select>
+        <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
+        <button type="submit">Dodaj książkę</button>
+        <p class="form-message" role="status" aria-live="polite"></p>
+      </form>
       <div class="controls">
         <label for="author-filter">Autor</label>
         <select id="author-filter">

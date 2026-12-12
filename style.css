@@ -38,3 +38,22 @@
 .muted {
   color: #666;
 }
+
+.form {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 28rem;
+  margin: 1rem 0;
+}
+
+.field-error {
+  color: #b00020;
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.9rem;
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border: 2px solid #b00020;
+}
