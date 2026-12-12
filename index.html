@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Biblioteka</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <script src="./script.js" defer></script>
 </head>
@@ -19,11 +20,30 @@
     <section id="authors-section">
       <h2>Autorzy</h2>
       <ul id="authors-list"></ul>
+      <section id="author-details" hidden>
+        <h3 id="author-name"></h3>
+        <p id="author-country" class="muted"></p>
+        <ul id="author-books"></ul>
+        <button type="button" id="close-details">Zamknij</button>
+      </section>
     </section>
 
     <section id="books-section">
       <h2>Książki</h2>
+      <div class="controls">
+        <label for="author-filter">Autor</label>
+        <select id="author-filter">
+          <option value="">Wszyscy autorzy</option>
+        </select>
+        <label for="title-search">Tytuł</label>
+        <input type="search" id="title-search" placeholder="Szukaj po tytule">
+      </div>
+      <p id="books-status" class="status" role="status" aria-live="polite"></p>
       <ul id="books-list"></ul>
+      <p id="range-info" class="muted"></p>
+      <nav class="pagination" aria-label="Strony listy książek">
+        <ul id="pagination"></ul>
+      </nav>
     </section>
   </main>
 </body>
