@@ -1,0 +1,20 @@
+create table authors (
+  id bigint generated always as identity primary key,
+  name text not null check (length(trim(name)) > 0),
+  country text
+);
+
+create table books (
+  id bigint generated always as identity primary key,
+  title text not null check (length(trim(title)) > 0),
+  year int check (year between 1 and 2100),
+  author_id bigint not null references authors (id) on delete restrict
+);
+
+create index books_author_id_idx on books (author_id);
+
+create policy "anon full access" on authors
+  for all to anon using (true) with check (true);
+
+create policy "anon full access" on books
+  for all to anon using (true) with check (true);
