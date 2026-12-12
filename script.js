@@ -318,29 +318,76 @@ async function refreshAll() {
 }
 
 let currentBooks = new Map();
+const booksList = document.querySelector('#books-list');
+let booksView = localStorage.getItem('booksView') === 'list' ? 'list' : 'grid';
+
+function showBooksView() {
+    booksList.className = `books ${booksView}`;
+    document.querySelectorAll('.view-switch button').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.view === booksView));
+    });
+}
 
 function actionButton(label, action, id) {
-    const button = el('button', label, 'small');
+    const button = el('button', label, `menu-item ${action}`);
     button.type = 'button';
     button.dataset.action = action;
     button.dataset.id = id;
     return button;
 }
 
+function bookCover(book) {
+    const cover = el('div', undefined, 'cover');
+    const fallback = el('span', book.title, 'cover-fallback');
+    if (!book.cover_id) {
+        cover.append(fallback);
+        return cover;
+    }
+    const img = el('img');
+    img.src = `https://covers.openlibrary.org/b/id/${book.cover_id}-M.jpg`;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.width = 180;
+    img.height = 270;
+    img.addEventListener('error', () => img.replaceWith(fallback));
+    cover.append(img);
+    return cover;
+}
+
+function bookMenu(book) {
+    const more = el('button', '\u22EE', 'more');
+    more.type = 'button';
+    more.dataset.action = 'menu';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-label', `Akcje: ${book.title}`);
+    const menu = el('div', undefined, 'menu');
+    menu.hidden = true;
+    menu.append(actionButton('Edytuj', 'edit', book.id), actionButton('Usuń', 'delete', book.id));
+    const actions = el('div', undefined, 'book-actions');
+    actions.append(more, menu);
+    return actions;
+}
+
 function renderBooks(books) {
-    const list = document.querySelector('#books-list');
-    list.replaceChildren();
     currentBooks = new Map(books.map((book) => [book.id, book]));
-    books.forEach((book) => {
-        const li = el('li', undefined, 'book-item');
-        li.append(
-            el('span', `${book.title} (${book.year}), ${book.authors.name}`),
-            actionButton('Edytuj', 'edit', book.id),
-            actionButton('Usuń', 'delete', book.id),
-        );
-        list.append(li);
+    booksList.replaceChildren(...books.map((book) => {
+        const text = el('div', undefined, 'book-text');
+        text.append(el('h3', book.title, 'book-title'), el('p', `${book.authors.name} · ${book.year}`, 'book-sub'));
+        const meta = el('div', undefined, 'book-meta');
+        meta.append(text, bookMenu(book));
+        const li = el('li', undefined, 'book');
+        li.append(bookCover(book), meta);
+        return li;
+    }));
+}
+
+function closeMenus() {
+    booksList.querySelectorAll('.more[aria-expanded="true"]').forEach((more) => {
+        more.setAttribute('aria-expanded', 'false');
+        more.nextElementSibling.hidden = true;
     });
 }
+
 function buildBooksQuery() {
     const params = new URLSearchParams({
         select: '*,authors(name)',
@@ -555,9 +602,20 @@ bookForm.querySelector('.cancel-edit').addEventListener('click', () => {
     setFormMessage(bookForm, '');
 });
 
-document.querySelector('#books-list').addEventListener('click', async (event) => {
+booksList.addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
+    if (button.dataset.action === 'menu') {
+        const wasOpen = button.getAttribute('aria-expanded') === 'true';
+        closeMenus();
+        if (!wasOpen) {
+            button.setAttribute('aria-expanded', 'true');
+            button.nextElementSibling.hidden = false;
+            button.nextElementSibling.querySelector('button').focus();
+        }
+        return;
+    }
+    closeMenus();
     const book = currentBooks.get(Number(button.dataset.id));
 
     if (button.dataset.action === 'edit') {
@@ -582,6 +640,26 @@ document.querySelector('#books-list').addEventListener('click', async (event) =>
     }
 });
 
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('.book-actions')) closeMenus();
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = booksList.querySelector('.more[aria-expanded="true"]');
+    if (!open) return;
+    closeMenus();
+    open.focus();
+});
+
+document.querySelector('.view-switch').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    booksView = button.dataset.view;
+    localStorage.setItem('booksView', booksView);
+    showBooksView();
+});
+
 const themeToggle = document.querySelector('#theme-toggle');
 
 function showTheme(theme) {
@@ -603,4 +681,5 @@ readStateFromUrl();
 saveStateToUrl('replace');
 syncControls();
 showSelectedAuthor();
+showBooksView();
 Promise.all([loadAuthors(), loadBooks()]);

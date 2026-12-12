@@ -46,9 +46,15 @@
             </section>
 
             <section id="books-section">
-                <h2>Książki</h2>
+                <div class="books-toolbar">
+                    <h2>Książki</h2>
+                    <div class="view-switch" role="group" aria-label="Widok listy książek">
+                        <button type="button" data-view="grid" aria-pressed="true"><span aria-hidden="true">&#x25A6;</span> Karty</button>
+                        <button type="button" data-view="list" aria-pressed="false"><span aria-hidden="true">&#x2630;</span> Lista</button>
+                    </div>
+                </div>
                 <p id="books-status" class="status" role="status" aria-live="polite"></p>
-                <ul id="books-list"></ul>
+                <ul id="books-list" class="books grid"></ul>
                 <p id="range-info" class="muted"></p>
                 <nav class="pagination" aria-label="Strony listy książek">
                     <ul id="pagination"></ul>
