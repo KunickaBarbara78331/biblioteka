@@ -1,59 +1,59 @@
 .pagination ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  list-style: none;
-  padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    list-style: none;
+    padding: 0;
 }
 
 .pagination a,
 .pagination span {
-  display: inline-block;
-  min-width: 2.25rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid #ccc;
-  border-radius: 0.4rem;
-  text-align: center;
-  text-decoration: none;
+    display: inline-block;
+    min-width: 2.25rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 0.4rem;
+    text-align: center;
+    text-decoration: none;
 }
 
 .pagination a[aria-current="page"] {
-  background: #333;
-  color: #fff;
-  border-color: #333;
+    background: #333;
+    color: #fff;
+    border-color: #333;
 }
 
 .pagination .disabled {
-  color: #aaa;
+    color: #aaa;
 }
 
 .pagination .gap {
-  padding: 0.35rem 0.25rem;
+    padding: 0.35rem 0.25rem;
 }
 
 .status.error {
-  color: #b00020;
+    color: #b00020;
 }
 
 .muted {
-  color: #666;
+    color: #666;
 }
 
 .form {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 28rem;
-  margin: 1rem 0;
+    display: grid;
+    gap: 0.35rem;
+    max-width: 28rem;
+    margin: 1rem 0;
 }
 
 .field-error {
-  color: #b00020;
-  margin: 0;
-  min-height: 1.2em;
-  font-size: 0.9rem;
+    color: #b00020;
+    margin: 0;
+    min-height: 1.2em;
+    font-size: 0.9rem;
 }
 
 input[aria-invalid="true"],
 select[aria-invalid="true"] {
-  border: 2px solid #b00020;
+    border: 2px solid #b00020;
 }
