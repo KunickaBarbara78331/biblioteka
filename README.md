@@ -1,0 +1,85 @@
+# Biblioteka
+
+Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej aplikacji. Projekt zaliczeniowy z przedmiotu Podstawy programowania stron internetowych (Vistula).
+
+**Strona:** https://kunickabarbara78331.github.io/biblioteka/
+
+![Strona główna Biblioteki](docs/zrzut-ekranu.jpg)
+
+## Funkcje
+
+- lista 110 książek z okładkami w widoku kart albo listy (wybór zapamiętywany)
+- autorzy w panelu bocznym z liczbą książek, strona autora z rozmytą okładką w tle
+- wyszukiwanie po tytule, filtr po autorze i paginacja, a stan zapisany w adresie URL (działają przyciski Wstecz i Dalej oraz linki do konkretnego widoku)
+- dodawanie, edycja i usuwanie autorów i książek w oknach dialogowych, z walidacją pól
+- losowanie książki do czytania
+- tryb jasny i ciemny (domyślnie według ustawień systemu)
+- układ dla telefonu
+
+## Technologie
+
+- HTML, CSS i JavaScript bez frameworków i bez kroku budowania
+- [Supabase](https://supabase.com): baza PostgreSQL z REST API (PostgREST), wywoływana przez `fetch`
+- [Open Library](https://openlibrary.org): dane książek i okładki
+- GitHub Pages: hosting
+
+## Architektura
+
+```
+przeglądarka: index.html + style.css + script.js   (GitHub Pages)
+        |
+        |  fetch, JSON, metody GET / POST / PATCH / DELETE
+        v
+Supabase Data API (PostgREST)   klucz publishable + polityki RLS
+        |
+        v
+PostgreSQL: authors 1 --- N books
+```
+
+- **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
+- **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz.
+- **Przepływ w `script.js`.** Stan widoku (autor, wyszukiwana fraza, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title=ilike.*…*`, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
+- **Obsługa błędów i ładowania.** Wszystkie zapytania są asynchroniczne (`async`/`await`), z komunikatem „Ładowanie…”, przerywaniem nieaktualnych zapytań (`AbortController`) i komunikatami błędów dla użytkownika. Po każdej zmianie dane są pobierane ponownie z bazy, więc to, co widać, jest tym, co zapisano.
+
+## Struktura
+
+```
+index.html      układ strony
+style.css       wygląd: zmienne kolorów, tryb ciemny, siatka, okna
+script.js       logika: zapytania do API, stan w URL, renderowanie, formularze
+favicon.svg     ikona karty
+sql/schema.sql  tabele, ograniczenia i polityki dostępu
+sql/seed.sql    dane startowe: 20 autorów i 110 książek
+```
+
+## Uruchomienie
+
+Strona działa od razu pod adresem powyżej. Lokalnie wystarczy dowolny serwer plików, np.:
+
+```
+python3 -m http.server 8000
+```
+
+i otwarcie http://localhost:8000.
+
+Własna baza: w Supabase w SQL Editor uruchom `sql/schema.sql`, potem `sql/seed.sql`, a na początku `script.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
+
+## Dostępność
+
+- semantyczny HTML: obszary `header`, `nav`, `main` i `footer`, nagłówki w kolejności, etykiety pól
+- obsługa klawiaturą: link „Przejdź do treści”, widoczny fokus, okna `<dialog>` zamykane klawiszem Escape, menu akcji z `aria-expanded`
+- komunikaty dla czytników ekranu (`aria-live`), błędy formularzy powiązane z polami (`aria-describedby`, `aria-invalid`)
+- kontrast kolorów zgodny z WCAG AA w obu trybach, ograniczenie animacji przy `prefers-reduced-motion`
+- audyt [axe-core](https://github.com/dequelabs/axe-core): 0 naruszeń
+
+## Bezpieczeństwo: świadome uproszczenie
+
+Klucz publishable jest jawny z założenia, bo każda przeglądarka wysyła go do API. O tym, co wolno, decydują polityki Row Level Security w bazie. W tym projekcie polityka pozwala każdemu odwiedzającemu czytać i zmieniać dane, żeby dało się przetestować wszystkie funkcje bez zakładania konta. W prawdziwej aplikacji zapis byłby dostępny tylko po zalogowaniu (Supabase Auth), a polityki sprawdzałyby właściciela rekordu (`auth.uid()`). Dane startowe można w każdej chwili odtworzyć: `truncate books, authors restart identity;`, a potem `sql/seed.sql`.
+
+## Źródła
+
+Dane i okładki: [Open Library](https://openlibrary.org) (dane na licencji CC0, okładki przez Covers API). Dane w Open Library tworzy społeczność: okładki zostały przejrzane, a 21 z nich wymieniono ręcznie na właściwe. Lata wydania pochodzą z Open Library i czasem wskazują późniejsze wydanie zamiast pierwszego.
+
+## Autorka
+
+Barbara Kunicka
