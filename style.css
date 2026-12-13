@@ -921,6 +921,78 @@ dialog .form {
     }
 }
 
+.skip-link {
+    position: absolute;
+    top: -4rem;
+    left: 1rem;
+    z-index: 50;
+    padding: 0.6rem 1rem;
+    border-radius: 0.6rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.skip-link:focus {
+    top: 0.75rem;
+}
+
+main {
+    scroll-margin-top: 5rem;
+}
+
+.site-footer {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 0.88rem;
+}
+
+.site-footer p {
+    margin: 0.15rem 0;
+}
+
+.footer-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.site-footer .footer-title {
+    margin-bottom: 0.5rem;
+}
+
+.footer-title .logo-mark {
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.75rem;
+}
+
+.footer-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.footer-links a {
+    font-weight: 600;
+}
+
 @media (max-width: 860px) {
     .topbar {
         grid-template-columns: 1fr auto;
@@ -1005,5 +1077,13 @@ dialog .form {
 
     .author-actions {
         margin-left: 0;
+    }
+
+    .site-footer {
+        grid-column: auto;
+    }
+
+    .footer-links {
+        align-items: flex-start;
     }
 }

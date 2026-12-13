@@ -4,7 +4,8 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Biblioteka</title>
-        <link rel="icon" href="data:,">
+        <meta name="description" content="Katalog fantastyki i science fiction: przeglądaj autorów, wyszukuj tytuły, dodawaj i edytuj książki.">
+        <link rel="icon" href="./favicon.svg" type="image/svg+xml">
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap">
@@ -16,6 +17,8 @@
         <script src="./script.js" defer></script>
     </head>
 <body>
+    <a class="skip-link" href="#main">Przejdź do treści</a>
+
     <header class="topbar">
         <h1 class="logo"><a href="./"><span class="logo-mark" aria-hidden="true">B</span>Biblioteka</a></h1>
         <div class="search">
@@ -35,7 +38,7 @@
             <button type="button" class="sidebar-add" data-open="author-form">+ Nowy autor</button>
         </nav>
 
-        <main>
+        <main id="main">
             <p id="status" class="status" role="status" aria-live="polite">Ładowanie danych…</p>
 
             <section id="hero" class="hero" hidden>
@@ -132,6 +135,18 @@
                 </form>
             </dialog>
         </main>
+
+        <footer class="site-footer">
+            <div>
+                <p class="footer-title"><span class="logo-mark" aria-hidden="true">B</span>Biblioteka</p>
+                <p>Projekt: Barbara Kunicka · Vistula, Podstawy programowania stron internetowych</p>
+                <p>HTML, CSS, JavaScript i Supabase</p>
+            </div>
+            <ul class="footer-links">
+                <li><a href="https://github.com/KunickaBarbara78331/biblioteka">Kod na GitHubie</a></li>
+                <li>Dane i okładki: <a href="https://openlibrary.org">Open Library</a></li>
+            </ul>
+        </footer>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
