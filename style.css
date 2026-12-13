@@ -119,6 +119,7 @@ button[type="submit"]:hover {
 @media (prefers-reduced-motion: reduce) {
     * {
         transition: none !important;
+        animation: none !important;
     }
 }
 
@@ -166,8 +167,6 @@ button[type="submit"]:hover {
 .form {
     display: grid;
     gap: 0.35rem;
-    max-width: 28rem;
-    margin: 1rem 0;
 }
 
 .field-error {
@@ -321,9 +320,19 @@ select[aria-invalid="true"] {
     display: block;
     margin-top: 0.6rem;
     padding: 0.6rem 0.75rem 0;
+    width: 100%;
     border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--accent);
     font-weight: 600;
+    text-align: left;
     text-decoration: none;
+}
+
+.sidebar-add:hover {
+    background: transparent;
+    text-decoration: underline;
 }
 
 main {
@@ -334,21 +343,7 @@ main h2 {
     margin-top: 0;
 }
 
-#books-section,
-.forms {
-    scroll-margin-top: 5rem;
-}
-
-.forms {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    gap: 2rem;
-    margin-top: 2.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--line);
-}
-
-.form {
+#books-section {
     scroll-margin-top: 5rem;
 }
 
@@ -831,6 +826,99 @@ main h2 {
 
 .button.glass:hover {
     background: rgba(255, 255, 255, 0.24);
+}
+
+dialog {
+    width: min(28rem, calc(100% - 2rem));
+    padding: 0;
+    border: 0;
+    border-radius: 1.2rem;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 24px 60px rgba(var(--shadow-color), 0.35);
+}
+
+dialog::backdrop {
+    background: rgba(20, 12, 8, 0.55);
+    backdrop-filter: blur(3px);
+}
+
+dialog[open] {
+    animation: dialog-in 0.2s ease-out;
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+}
+
+dialog .form {
+    padding: 1.4rem 1.6rem 1.6rem;
+}
+
+.dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+}
+
+.dialog-head h3 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.dialog-head .icon-btn {
+    flex: none;
+    margin-right: -0.6rem;
+}
+
+.form-message:empty {
+    display: none;
+}
+
+.form-message.error {
+    color: var(--danger);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.toast {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 30;
+    max-width: min(24rem, calc(100% - 3rem));
+    padding: 0.8rem 1.2rem;
+    border-radius: 0.8rem;
+    background: var(--strong-bg);
+    color: var(--strong-text);
+    box-shadow: 0 12px 30px rgba(var(--shadow-color), 0.3);
+    font-weight: 600;
+    animation: toast-in 0.25s ease-out;
+}
+
+.toast[hidden] {
+    display: none;
+}
+
+.toast.error {
+    background: var(--danger);
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(1rem);
+    }
 }
 
 @media (max-width: 860px) {

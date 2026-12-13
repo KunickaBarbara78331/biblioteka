@@ -24,7 +24,7 @@
         </div>
         <div class="topbar-actions">
             <button type="button" id="theme-toggle" class="icon-btn" aria-label="Włącz tryb ciemny">&#x263E;</button>
-            <a class="button primary" href="#book-form">+<span class="button-label"> Dodaj książkę</span></a>
+            <button type="button" class="button primary" data-open="book-form">+<span class="button-label"> Dodaj książkę</span></button>
         </div>
     </header>
 
@@ -32,7 +32,7 @@
         <nav class="sidebar" aria-labelledby="authors-heading">
             <h2 id="authors-heading">Autorzy</h2>
             <ul id="authors-list"></ul>
-            <a class="sidebar-add" href="#author-form">+ Nowy autor</a>
+            <button type="button" class="sidebar-add" data-open="author-form">+ Nowy autor</button>
         </nav>
 
         <main>
@@ -44,7 +44,7 @@
                     <h2 class="hero-title">Półka pełna <em>innych światów</em></h2>
                     <p class="hero-lead">Od Asimova po Sandersona: przeglądaj ulubionych autorów, odkrywaj serie i buduj własną kolekcję.</p>
                     <div class="hero-actions">
-                        <a class="button primary" href="#book-form">+ Dodaj książkę</a>
+                        <button type="button" class="button primary" data-open="book-form">+ Dodaj książkę</button>
                         <button type="button" id="random-book" class="button secondary"><span aria-hidden="true">&#x1F3B2;</span> Wylosuj coś do czytania</button>
                     </div>
                     <div id="random-result" class="random-result" role="status" aria-live="polite" hidden></div>
@@ -87,9 +87,12 @@
                 </nav>
             </section>
 
-            <section class="forms">
-                <form id="book-form" class="form" novalidate>
-                    <h3>Dodaj książkę</h3>
+            <dialog id="book-dialog" aria-labelledby="book-form-title">
+                <form id="book-form" class="form" data-title="Dodaj książkę" novalidate>
+                    <div class="dialog-head">
+                        <h3 id="book-form-title">Dodaj książkę</h3>
+                        <button type="button" class="icon-btn" data-close aria-label="Zamknij">&#x2715;</button>
+                    </div>
                     <label for="book-title-input">Tytuł</label>
                     <input id="book-title-input" name="title" required maxlength="200" aria-describedby="book-title-error">
                     <p id="book-title-error" class="field-error" data-error-for="title"></p>
@@ -101,25 +104,36 @@
                         <option value="">Wybierz autora</option>
                     </select>
                     <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
-                    <button type="submit">Dodaj książkę</button>
-                    <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
                     <p class="form-message" role="status" aria-live="polite"></p>
+                    <div class="form-actions">
+                        <button type="button" data-close>Anuluj</button>
+                        <button type="submit">Dodaj książkę</button>
+                    </div>
                 </form>
+            </dialog>
 
-                <form id="author-form" class="form" novalidate>
-                    <h3>Dodaj autora</h3>
+            <dialog id="author-dialog" aria-labelledby="author-form-title">
+                <form id="author-form" class="form" data-title="Dodaj autora" novalidate>
+                    <div class="dialog-head">
+                        <h3 id="author-form-title">Dodaj autora</h3>
+                        <button type="button" class="icon-btn" data-close aria-label="Zamknij">&#x2715;</button>
+                    </div>
                     <label for="author-name-input">Imię i nazwisko</label>
                     <input id="author-name-input" name="name" required maxlength="100" aria-describedby="author-name-error">
                     <p id="author-name-error" class="field-error" data-error-for="name"></p>
                     <label for="author-country-input">Kraj (opcjonalnie)</label>
                     <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
                     <p id="author-country-error" class="field-error" data-error-for="country"></p>
-                    <button type="submit">Dodaj autora</button>
-                    <button type="button" class="cancel-edit" hidden>Anuluj edycję</button>
                     <p class="form-message" role="status" aria-live="polite"></p>
+                    <div class="form-actions">
+                        <button type="button" data-close>Anuluj</button>
+                        <button type="submit">Dodaj autora</button>
+                    </div>
                 </form>
-            </section>
+            </dialog>
         </main>
     </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

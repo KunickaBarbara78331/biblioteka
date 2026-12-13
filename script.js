@@ -78,20 +78,35 @@ function startEdit(form, id, values, title) {
     });
     form.querySelector('h3').textContent = title;
     form.querySelector('button[type="submit"]').textContent = 'Zapisz zmiany';
-    form.querySelector('.cancel-edit').hidden = false;
-    showErrors(form, {});
-    setFormMessage(form, '');
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    form.elements[Object.keys(values)[0]].focus();
+    openForm(form);
 }
 
-function stopEdit(form, title, buttonLabel) {
+function openForm(form) {
+    showErrors(form, {});
+    setFormMessage(form, '');
+    form.closest('dialog').showModal();
+    form.querySelector('input, select').focus();
+}
+
+const toastBox = document.querySelector('#toast');
+let toastTimer;
+
+function toast(text, type = 'success') {
+    toastBox.textContent = text;
+    toastBox.className = `toast ${type}`;
+    toastBox.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toastBox.hidden = true;
+    }, 4000);
+}
+
+function startAdd(form) {
     delete form.dataset.editId;
     form.reset();
-    form.querySelector('h3').textContent = title;
-    form.querySelector('button[type="submit"]').textContent = buttonLabel;
-    form.querySelector('.cancel-edit').hidden = true;
-    showErrors(form, {});
+    form.querySelector('h3').textContent = form.dataset.title;
+    form.querySelector('button[type="submit"]').textContent = form.dataset.title;
+    openForm(form);
 }
 
 function validateAuthor(data) {
@@ -580,32 +595,42 @@ document.querySelector('#delete-author').addEventListener('click', async () => {
     try {
         await apiSend(`authors?id=eq.${currentAuthor.id}`, 'DELETE');
         detailsSection.hidden = true;
-        if (authorForm.dataset.editId === String(currentAuthor.id)) {
-            stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
-        }
         if (state.authorId === String(currentAuthor.id)) {
             state.authorId = '';
             state.page = 1;
             saveStateToUrl('replace');
         }
-        setFormMessage(authorForm, `Usunięto autora: ${currentAuthor.name}.`);
+        toast(`Usunięto autora: ${currentAuthor.name}.`, 'success');
         await refreshAll();
     } catch (error) {
         console.error(error);
         if (error.code === '23503') {
-            setFormMessage(authorForm, 'Nie można usunąć autora, który ma książki. Najpierw usuń je lub przypisz innemu autorowi.', true);
+            toast('Nie można usunąć autora, który ma książki. Najpierw usuń je lub przypisz innemu autorowi.', 'error');
         } else {
-            setFormMessage(authorForm, 'Nie udało się usunąć autora. Spróbuj ponownie.', true);
+            toast('Nie udało się usunąć autora. Spróbuj ponownie.', 'error');
         }
     }
 });
 
 const authorForm = document.querySelector('#author-form');
+const bookForm = document.querySelector('#book-form');
 
-authorForm.querySelector('.cancel-edit').addEventListener('click', () => {
-    stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
-    setFormMessage(authorForm, '');
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-open]');
+    if (!opener) return;
+    const form = document.querySelector(`#${opener.dataset.open}`);
+    startAdd(form);
+    if (form === bookForm && state.authorId) {
+        bookForm.elements.author_id.value = state.authorId;
+    }
 });
+
+document.querySelectorAll('dialog').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+    });
+});
+
 authorForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(authorForm);
@@ -629,8 +654,8 @@ authorForm.addEventListener('submit', async (event) => {
         if (!saved) {
             throw new Error('Rekord nie istnieje');
         }
-        stopEdit(authorForm, 'Dodaj autora', 'Dodaj autora');
-        setFormMessage(authorForm, editId ? `Zapisano zmiany: ${saved.name}.` : `Dodano autora: ${saved.name}.`);
+        authorForm.closest('dialog').close();
+        toast(editId ? `Zapisano zmiany: ${saved.name}.` : `Dodano autora: ${saved.name}.`);
         await refreshAll();
     } catch (error) {
         console.error(error);
@@ -640,7 +665,6 @@ authorForm.addEventListener('submit', async (event) => {
     }
 });
 
-const bookForm = document.querySelector('#book-form');
 bookForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(bookForm);
@@ -665,8 +689,8 @@ bookForm.addEventListener('submit', async (event) => {
         if (!saved) {
             throw new Error('Rekord nie istnieje');
         }
-        stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
-        setFormMessage(bookForm, editId ? `Zapisano zmiany: ${saved.title}.` : `Dodano książkę: ${saved.title}.`);
+        bookForm.closest('dialog').close();
+        toast(editId ? `Zapisano zmiany: ${saved.title}.` : `Dodano książkę: ${saved.title}.`);
         await refreshAll();
     } catch (error) {
         console.error(error);
@@ -674,11 +698,6 @@ bookForm.addEventListener('submit', async (event) => {
     } finally {
         button.disabled = false;
     }
-});
-
-bookForm.querySelector('.cancel-edit').addEventListener('click', () => {
-    stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
-    setFormMessage(bookForm, '');
 });
 
 booksList.addEventListener('click', async (event) => {
@@ -695,6 +714,7 @@ booksList.addEventListener('click', async (event) => {
         return;
     }
     closeMenus();
+    button.closest('.book-actions').querySelector('.more').focus();
     const book = currentBooks.get(Number(button.dataset.id));
 
     if (button.dataset.action === 'edit') {
@@ -709,13 +729,11 @@ booksList.addEventListener('click', async (event) => {
     if (!confirm(`Usunąć książkę „${book.title}”?`)) return;
     try {
         await apiSend(`books?id=eq.${book.id}`, 'DELETE');
-        if (bookForm.dataset.editId === String(book.id)) {
-            stopEdit(bookForm, 'Dodaj książkę', 'Dodaj książkę');
-        }
+        toast(`Usunięto książkę: ${book.title}.`);
         await refreshAll();
     } catch (error) {
         console.error(error);
-        alert('Nie udało się usunąć książki.');
+        toast('Nie udało się usunąć książki.', 'error');
     }
 });
 
