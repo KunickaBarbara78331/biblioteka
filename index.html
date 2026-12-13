@@ -38,11 +38,37 @@
         <main>
             <p id="status" class="status" role="status" aria-live="polite">Ładowanie danych…</p>
 
-            <section id="author-details" hidden>
-                <h2 id="author-name"></h2>
-                <p id="author-country" class="muted"></p>
-                <button type="button" id="edit-author">Edytuj autora</button>
-                <button type="button" id="delete-author">Usuń autora</button>
+            <section id="hero" class="hero" hidden>
+                <div class="hero-text">
+                    <p class="eyebrow">Fantastyka i science fiction</p>
+                    <h2 class="hero-title">Półka pełna <em>innych światów</em></h2>
+                    <p class="hero-lead">Od Asimova po Sandersona: przeglądaj ulubionych autorów, odkrywaj serie i buduj własną kolekcję.</p>
+                    <div class="hero-actions">
+                        <a class="button primary" href="#book-form">+ Dodaj książkę</a>
+                        <button type="button" id="random-book" class="button secondary"><span aria-hidden="true">&#x1F3B2;</span> Wylosuj coś do czytania</button>
+                    </div>
+                    <div id="random-result" class="random-result" role="status" aria-live="polite" hidden></div>
+                    <dl class="stats">
+                        <div><dt>książek</dt><dd id="stat-books">-</dd></div>
+                        <div><dt>autorów</dt><dd id="stat-authors">-</dd></div>
+                        <div><dt>najstarsza</dt><dd id="stat-oldest">-</dd></div>
+                    </dl>
+                </div>
+                <div id="hero-fan" class="fan" aria-hidden="true"></div>
+            </section>
+
+            <section id="author-details" class="author-head" hidden>
+                <div class="author-backdrop" aria-hidden="true"></div>
+                <div id="author-covers" class="author-covers" aria-hidden="true"></div>
+                <div class="author-info">
+                    <p class="eyebrow">Autor</p>
+                    <h2 id="author-name"></h2>
+                    <p id="author-country"></p>
+                </div>
+                <div class="author-actions">
+                    <button type="button" id="edit-author" class="button glass">Edytuj autora</button>
+                    <button type="button" id="delete-author" class="button glass">Usuń autora</button>
+                </div>
             </section>
 
             <section id="books-section">

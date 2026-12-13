@@ -251,8 +251,17 @@ function authorItem(name, id, count) {
     return li;
 }
 
+function countBooks(authors) {
+    return authors.reduce((sum, author) => sum + author.books[0].count, 0);
+}
+
+function renderStats(authors) {
+    document.querySelector('#stat-books').textContent = countBooks(authors);
+    document.querySelector('#stat-authors').textContent = authors.length;
+}
+
 function renderAuthors(authors) {
-    const total = authors.reduce((sum, author) => sum + author.books[0].count, 0);
+    const total = countBooks(authors);
     document.querySelector('#authors-list').replaceChildren(
         authorItem('Wszyscy autorzy', '', total),
         ...authors.map((author) => authorItem(author.name, String(author.id), author.books[0].count)),
@@ -286,15 +295,19 @@ let currentAuthor = null;
 
 async function showAuthor(id) {
     try {
-        const result = await api(`authors?id=eq.${id}&select=id,name,country,books(count)`);
+        const result = await api(`authors?id=eq.${id}&select=id,name,country,books(title,cover_id,year)&books.order=year`);
         const author = result[0];
         if (!author) {
             detailsSection.hidden = true;
             return;
         }
         currentAuthor = author;
+        const withCovers = author.books.filter((book) => book.cover_id);
+        const backdrop = detailsSection.querySelector('.author-backdrop');
+        backdrop.style.backgroundImage = withCovers.length ? `url("${coverUrl(withCovers[0].cover_id)}")` : 'none';
+        document.querySelector('#author-covers').replaceChildren(...withCovers.slice(0, 3).map(bookCover));
         document.querySelector('#author-name').textContent = author.name;
-        const count = `książek: ${author.books[0].count}`;
+        const count = `książek: ${author.books.length}`;
         document.querySelector('#author-country').textContent = author.country ? `${author.country} · ${count}` : count;
         detailsSection.hidden = false;
     } catch (error) {
@@ -309,6 +322,56 @@ function showSelectedAuthor() {
         showAuthor(state.authorId);
     } else {
         detailsSection.hidden = true;
+    }
+}
+
+function selectAuthor(id) {
+    state.authorId = id;
+    state.page = 1;
+    saveStateToUrl('push');
+    showSelectedAuthor();
+    loadBooks();
+}
+
+const hero = document.querySelector('#hero');
+
+function updateHero() {
+    hero.hidden = Boolean(state.authorId || state.search || state.page > 1);
+}
+
+async function randomBooks(count) {
+    const filter = 'cover_id=not.is.null';
+    const { total } = await apiWithCount(`books?select=id&${filter}&limit=1`);
+    const offsets = new Set();
+    while (offsets.size < Math.min(count, total)) {
+        offsets.add(Math.floor(Math.random() * total));
+    }
+    const results = await Promise.all([...offsets].map((offset) =>
+        api(`books?select=id,title,year,cover_id,author_id,authors(name)&${filter}&order=id&limit=1&offset=${offset}`)));
+    return results.map((rows) => rows[0]);
+}
+
+function showRandomBook(book) {
+    const more = el('button', `Więcej: ${book.authors.name}`, 'link-button');
+    more.type = 'button';
+    more.addEventListener('click', () => selectAuthor(String(book.author_id)));
+    const text = el('div');
+    text.append(el('p', 'Może dziś', 'eyebrow'), el('h3', book.title), el('p', `${book.authors.name} · ${book.year}`, 'muted'), more);
+    const box = document.querySelector('#random-result');
+    box.replaceChildren(bookCover(book), text);
+    box.hidden = false;
+}
+
+async function loadHero() {
+    try {
+        const [fanBooks, oldest] = await Promise.all([
+            randomBooks(5),
+            api('books?select=year&year=not.is.null&order=year.asc&limit=1'),
+        ]);
+        document.querySelector('#hero-fan').replaceChildren(...fanBooks.map(bookCover));
+        document.querySelector('#stat-oldest').textContent = oldest[0]?.year ?? '-';
+    } catch (error) {
+        console.error(error);
     }
 }
 
@@ -336,6 +399,10 @@ function actionButton(label, action, id) {
     return button;
 }
 
+function coverUrl(id) {
+    return `https://covers.openlibrary.org/b/id/${id}-M.jpg`;
+}
+
 function bookCover(book) {
     const cover = el('div', undefined, 'cover');
     const fallback = el('span', book.title, 'cover-fallback');
@@ -344,7 +411,7 @@ function bookCover(book) {
         return cover;
     }
     const img = el('img');
-    img.src = `https://covers.openlibrary.org/b/id/${book.cover_id}-M.jpg`;
+    img.src = coverUrl(book.cover_id);
     img.alt = '';
     img.loading = 'lazy';
     img.width = 180;
@@ -407,6 +474,7 @@ function buildBooksQuery() {
 async function loadBooks() {
     if (booksController) booksController.abort();
     booksController = new AbortController();
+    updateHero();
     booksStatus.hidden = false;
     booksStatus.classList.remove('error');
     booksStatus.textContent = 'Ładowanie książek…';
@@ -441,6 +509,7 @@ async function loadAuthors() {
     try {
         const authors = await api('authors?select=id,name,country,books(count)&order=name');
         renderAuthors(authors);
+        renderStats(authors);
         renderAuthorOptions(document.querySelector('#book-author-input'), authors, 'Wybierz autora');
         statusBox.hidden = true;
     } catch (error) {
@@ -482,11 +551,21 @@ window.addEventListener('popstate', () => {
 document.querySelector('#authors-list').addEventListener('click', (event) => {
     const button = event.target.closest('.author-link');
     if (!button) return;
-    state.authorId = button.dataset.id;
-    state.page = 1;
-    saveStateToUrl('push');
-    showSelectedAuthor();
-    loadBooks();
+    selectAuthor(button.dataset.id);
+});
+
+document.querySelector('#random-book').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        const [book] = await randomBooks(1);
+        if (book) showRandomBook(book);
+    } catch (error) {
+        console.error(error);
+        alert('Nie udało się wylosować książki.');
+    } finally {
+        button.disabled = false;
+    }
 });
 
 document.querySelector('#edit-author').addEventListener('click', () => {
@@ -682,4 +761,4 @@ saveStateToUrl('replace');
 syncControls();
 showSelectedAuthor();
 showBooksView();
-Promise.all([loadAuthors(), loadBooks()]);
+Promise.all([loadAuthors(), loadBooks(), loadHero()]);
