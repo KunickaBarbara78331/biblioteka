@@ -1,12 +1,12 @@
 create table authors (
   id bigint generated always as identity primary key,
-  name text not null check (length(trim(name)) > 0),
+  name text collate "pl-PL-x-icu" not null check (length(trim(name)) > 0),
   country text
 );
 
 create table books (
   id bigint generated always as identity primary key,
-  title text not null check (length(trim(title)) > 0),
+  title text collate "pl-PL-x-icu" not null check (length(trim(title)) > 0),
   year int check (year between 1 and 2100),
   author_id bigint not null references authors (id) on delete restrict,
   cover_id bigint check (cover_id > 0)

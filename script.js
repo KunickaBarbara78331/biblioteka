@@ -6,14 +6,24 @@ const statusBox = document.querySelector('#status');
 const booksSection = document.querySelector('#books-section');
 const booksStatus = document.querySelector('#books-status');
 const titleSearch = document.querySelector('#title-search');
+const sortSelect = document.querySelector('#sort-select');
 const rangeInfo = document.querySelector('#range-info');
 const pagination = document.querySelector('#pagination');
 
 const state = {
     authorId: '',
     search: '',
+    sort: 'title',
     page: 1,
     total: 0,
+};
+
+const SORTS = {
+    title: 'title,id',
+    'title-desc': 'title.desc,id',
+    'year-desc': 'year.desc.nullslast,title,id',
+    year: 'year.asc.nullslast,title,id',
+    added: 'id.desc',
 };
 
 let booksController;
@@ -167,6 +177,8 @@ function readStateFromUrl() {
     const params = new URLSearchParams(window.location.search);
     state.authorId = params.get('author') || '';
     state.search = params.get('q') || '';
+    const sort = params.get('sort');
+    state.sort = Object.hasOwn(SORTS, sort) ? sort : 'title';
     state.page = Math.max(1, parseInt(params.get('page'), 10) || 1);
 }
 
@@ -174,6 +186,7 @@ function urlFor(page) {
     const params = new URLSearchParams();
     if (state.authorId) params.set('author', state.authorId);
     if (state.search) params.set('q', state.search);
+    if (state.sort !== 'title') params.set('sort', state.sort);
     if (page > 1) params.set('page', page);
     const query = params.toString();
     return query ? `?${query}` : window.location.pathname;
@@ -190,6 +203,7 @@ function saveStateToUrl(mode) {
 
 function syncControls() {
     titleSearch.value = state.search;
+    sortSelect.value = state.sort;
 }
 
 function pageCount() {
@@ -473,7 +487,7 @@ function closeMenus() {
 function buildBooksQuery() {
     const params = new URLSearchParams({
         select: '*,authors(name)',
-        order: 'title,id',
+        order: SORTS[state.sort],
         limit: PAGE_SIZE,
         offset: (state.page - 1) * PAGE_SIZE,
     });
@@ -535,6 +549,14 @@ async function loadAuthors() {
 }
 
 let searchTimer;
+
+sortSelect.addEventListener('change', () => {
+    state.sort = sortSelect.value;
+    state.page = 1;
+    saveStateToUrl('push');
+    loadBooks();
+});
+
 titleSearch.addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {

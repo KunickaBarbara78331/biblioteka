@@ -77,9 +77,21 @@
             <section id="books-section">
                 <div class="books-toolbar">
                     <h2>Książki</h2>
-                    <div class="view-switch" role="group" aria-label="Widok listy książek">
-                        <button type="button" data-view="grid" aria-pressed="true"><span aria-hidden="true">&#x25A6;</span> Karty</button>
-                        <button type="button" data-view="list" aria-pressed="false"><span aria-hidden="true">&#x2630;</span> Lista</button>
+                    <div class="toolbar-controls">
+                        <div class="sort">
+                            <label for="sort-select">Sortuj</label>
+                            <select id="sort-select">
+                                <option value="title">Tytuł A-Z</option>
+                                <option value="title-desc">Tytuł Z-A</option>
+                                <option value="year-desc">Najnowsze</option>
+                                <option value="year">Najstarsze</option>
+                                <option value="added">Ostatnio dodane</option>
+                            </select>
+                        </div>
+                        <div class="view-switch" role="group" aria-label="Widok listy książek">
+                            <button type="button" data-view="grid" aria-pressed="true"><span aria-hidden="true">&#x25A6;</span> Karty</button>
+                            <button type="button" data-view="list" aria-pressed="false"><span aria-hidden="true">&#x2630;</span> Lista</button>
+                        </div>
                     </div>
                 </div>
                 <p id="books-status" class="status" role="status" aria-live="polite"></p>
