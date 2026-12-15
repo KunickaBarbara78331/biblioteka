@@ -13,6 +13,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 - wyszukiwanie po tytule (także bez polskich znaków: „zycz” znajdzie „Ostatnie życzenie”), filtr po autorze, sortowanie i paginacja, a stan zapisany w adresie URL (działają przyciski Wstecz i Dalej oraz linki do konkretnego widoku)
 - alfabet polski przy sortowaniu (Ś po S, Ż po Z)
 - dodawanie, edycja i usuwanie autorów i książek w oknach dialogowych, z walidacją pól
+- półki „Ulubione” i „Przeczytane”: oznaczenia zapisane w przeglądarce, bez logowania
 - losowanie książki do czytania
 - tryb jasny i ciemny (domyślnie według ustawień systemu)
 - układ dla telefonu
@@ -40,7 +41,8 @@ PostgreSQL: authors 1 --- N books
 - **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
 - **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet.
 - **Wyszukiwanie bez polskich znaków.** `title_search` to kolumna generowana: baza sama wylicza ją z tytułu (`lower` i rozszerzenie `unaccent` w funkcji `immutable_unaccent`), np. „Ostatnie życzenie” → „ostatnie zyczenie”. Przeglądarka normalizuje wpisany tekst tak samo (`normalize('NFD')`), więc wyniki są te same z ogonkami i bez.
-- **Przepływ w `script.js`.** Stan widoku (autor, wyszukiwana fraza, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
+- **Przepływ w `script.js`.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
+- **Półki w `localStorage`.** Oznaczenia „ulubiona” i „przeczytana” są prywatne dla przeglądarki, więc nie trafiają do bazy. To tablice id w JSON pod kluczami `biblioteka.favorites` i `biblioteka.read`, a w kodzie zbiory `Set`. Uszkodzone dane są pomijane bez błędu. Półka filtruje książki w zapytaniu do bazy (`id=in.(…)`), więc paginacja, licznik wyników, sortowanie i wyszukiwanie działają na półce tak samo jak na całym katalogu.
 - **Obsługa błędów i ładowania.** Wszystkie zapytania są asynchroniczne (`async`/`await`), z komunikatem „Ładowanie…”, przerywaniem nieaktualnych zapytań (`AbortController`) i komunikatami błędów dla użytkownika. Po każdej zmianie dane są pobierane ponownie z bazy, więc to, co widać, jest tym, co zapisano.
 
 ## Struktura

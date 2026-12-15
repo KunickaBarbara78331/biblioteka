@@ -10,6 +10,7 @@
     --accent-hover: #8C3B19;
     --accent-soft: #F6E7DF;
     --raised: #FFFFFF;
+    --glass-edge: rgba(255, 255, 255, 0.55);
     --hero-1: #F3D9C9;
     --hero-2: #F8EBE2;
     --hero-3: #FBF6F1;
@@ -35,6 +36,7 @@
     --accent-hover: #EA9A70;
     --accent-soft: #3A2418;
     --raised: #3E342C;
+    --glass-edge: rgba(255, 255, 255, 0.14);
     --hero-1: #4A2515;
     --hero-2: #2C1B13;
     --hero-3: #1D1612;
@@ -384,14 +386,16 @@ main h2 {
     cursor: pointer;
 }
 
-.view-switch {
+.view-switch,
+.shelf-switch {
     display: inline-flex;
     padding: 3px;
     border-radius: 0.6rem;
     background: var(--chip);
 }
 
-.view-switch button {
+.view-switch button,
+.shelf-switch button {
     padding: 0.3rem 0.75rem;
     border-radius: 0.5rem;
     background: transparent;
@@ -400,7 +404,8 @@ main h2 {
     font-weight: 500;
 }
 
-.view-switch button[aria-pressed="true"] {
+.view-switch button[aria-pressed="true"],
+.shelf-switch button[aria-pressed="true"] {
     background: var(--raised);
     color: var(--text);
     font-weight: 600;
@@ -589,8 +594,63 @@ main h2 {
     margin-top: 0;
 }
 
+.marks {
+    display: flex;
+    flex: none;
+    gap: 0.3rem;
+}
+
+.mark {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--glass-edge);
+    border-radius: 50%;
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 38%, transparent);
+    color: var(--text);
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 8px rgba(var(--shadow-color), 0.25);
+    -webkit-backdrop-filter: blur(10px) saturate(1.8);
+    backdrop-filter: blur(10px) saturate(1.8);
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+.mark:hover {
+    background: color-mix(in srgb, var(--surface) 65%, transparent);
+}
+
+.mark[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.books.grid .book {
+    position: relative;
+}
+
+.books.grid .marks {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+}
+
+.books.grid .mark[aria-pressed="false"] {
+    opacity: 0;
+}
+
+.books.grid .book:hover .mark,
+.books.grid .book:focus-within .mark {
+    opacity: 1;
+}
+
 @media (hover: none) {
-    .more {
+    .more,
+    .books.grid .mark[aria-pressed="false"] {
         opacity: 1;
     }
 }

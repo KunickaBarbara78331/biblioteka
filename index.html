@@ -78,6 +78,11 @@
                 <div class="books-toolbar">
                     <h2>Książki</h2>
                     <div class="toolbar-controls">
+                        <div class="shelf-switch" role="group" aria-label="Półka">
+                            <button type="button" data-shelf="all" aria-pressed="true">Wszystkie</button>
+                            <button type="button" data-shelf="favorites" aria-pressed="false"><span aria-hidden="true">&#x2665;</span> Ulubione</button>
+                            <button type="button" data-shelf="read" aria-pressed="false"><span aria-hidden="true">&#x2713;</span> Przeczytane</button>
+                        </div>
                         <div class="sort">
                             <label for="sort-select">Sortuj</label>
                             <select id="sort-select">

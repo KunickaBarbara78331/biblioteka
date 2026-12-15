@@ -10,9 +10,41 @@ const sortSelect = document.querySelector('#sort-select');
 const rangeInfo = document.querySelector('#range-info');
 const pagination = document.querySelector('#pagination');
 
+const SHELVES = {
+    favorites: {
+        label: 'Ulubiona',
+        icon: '\u2665',
+        empty: 'Nie masz jeszcze ulubionych. Kliknij \u2665 przy książce, żeby ją dodać.',
+    },
+    read: {
+        label: 'Przeczytana',
+        icon: '\u2713',
+        empty: 'Nie masz jeszcze przeczytanych. Kliknij \u2713 przy książce, żeby ją oznaczyć.',
+    },
+};
+
+function loadMarks(name) {
+    try {
+        const ids = JSON.parse(localStorage.getItem(`biblioteka.${name}`));
+        return new Set(Array.isArray(ids) ? ids.filter(Number.isInteger) : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function saveMarks(name) {
+    localStorage.setItem(`biblioteka.${name}`, JSON.stringify([...marks[name]]));
+}
+
+const marks = {
+    favorites: loadMarks('favorites'),
+    read: loadMarks('read'),
+};
+
 const state = {
     authorId: '',
     search: '',
+    shelf: 'all',
     sort: 'title',
     page: 1,
     total: 0,
@@ -177,6 +209,8 @@ function readStateFromUrl() {
     const params = new URLSearchParams(window.location.search);
     state.authorId = params.get('author') || '';
     state.search = params.get('q') || '';
+    const shelf = params.get('shelf');
+    state.shelf = Object.hasOwn(SHELVES, shelf) ? shelf : 'all';
     const sort = params.get('sort');
     state.sort = Object.hasOwn(SORTS, sort) ? sort : 'title';
     state.page = Math.max(1, parseInt(params.get('page'), 10) || 1);
@@ -186,6 +220,7 @@ function urlFor(page) {
     const params = new URLSearchParams();
     if (state.authorId) params.set('author', state.authorId);
     if (state.search) params.set('q', state.search);
+    if (state.shelf !== 'all') params.set('shelf', state.shelf);
     if (state.sort !== 'title') params.set('sort', state.sort);
     if (page > 1) params.set('page', page);
     const query = params.toString();
@@ -204,6 +239,7 @@ function saveStateToUrl(mode) {
 function syncControls() {
     titleSearch.value = state.search;
     sortSelect.value = state.sort;
+    showShelf();
 }
 
 function pageCount() {
@@ -365,7 +401,7 @@ function selectAuthor(id) {
 const hero = document.querySelector('#hero');
 
 function updateHero() {
-    hero.hidden = Boolean(state.authorId || state.search || state.page > 1);
+    hero.hidden = Boolean(state.shelf !== 'all' || state.authorId || state.search || state.page > 1);
 }
 
 async function randomBooks(count) {
@@ -464,13 +500,50 @@ function bookMenu(book) {
     return actions;
 }
 
+function markButton(book, name) {
+    const shelf = SHELVES[name];
+    const button = el('button', shelf.icon, 'mark');
+    button.type = 'button';
+    button.title = shelf.label;
+    button.dataset.action = 'mark';
+    button.dataset.shelf = name;
+    button.dataset.id = book.id;
+    button.setAttribute('aria-label', `${shelf.label}: ${book.title}`);
+    button.setAttribute('aria-pressed', String(marks[name].has(book.id)));
+    return button;
+}
+
+function bookMarks(book) {
+    const box = el('div', undefined, 'marks');
+    box.append(markButton(book, 'favorites'), markButton(book, 'read'));
+    return box;
+}
+
+function toggleMark(button) {
+    const name = button.dataset.shelf;
+    const id = Number(button.dataset.id);
+    if (marks[name].has(id)) {
+        marks[name].delete(id);
+    } else {
+        marks[name].add(id);
+    }
+    saveMarks(name);
+    button.setAttribute('aria-pressed', String(marks[name].has(id)));
+}
+
+function forgetBook(id) {
+    Object.keys(marks).forEach((name) => {
+        if (marks[name].delete(id)) saveMarks(name);
+    });
+}
+
 function renderBooks(books) {
     currentBooks = new Map(books.map((book) => [book.id, book]));
     booksList.replaceChildren(...books.map((book) => {
         const text = el('div', undefined, 'book-text');
         text.append(el('h3', book.title, 'book-title'), el('p', `${book.authors.name} · ${book.year}`, 'book-sub'));
         const meta = el('div', undefined, 'book-meta');
-        meta.append(text, bookMenu(book));
+        meta.append(text, bookMarks(book), bookMenu(book));
         const li = el('li', undefined, 'book');
         li.append(bookCover(book), meta);
         return li;
@@ -498,6 +571,9 @@ function buildBooksQuery() {
     if (state.authorId) {
         params.set('author_id', `eq.${state.authorId}`);
     }
+    if (state.shelf !== 'all') {
+        params.set('id', `in.(${[...marks[state.shelf]].join(',')})`);
+    }
     if (state.search) {
         params.set('title_search', `like.*${normalize(state.search)}*`);
     }
@@ -524,7 +600,8 @@ async function loadBooks() {
         renderRangeInfo();
         renderPagination();
         if (total === 0) {
-            booksStatus.textContent = 'Brak książek spełniających kryteria.';
+            const shelfEmpty = state.shelf !== 'all' && marks[state.shelf].size === 0;
+            booksStatus.textContent = shelfEmpty ? SHELVES[state.shelf].empty : 'Brak książek spełniających kryteria.';
         } else {
             booksStatus.hidden = true;
         }
@@ -553,6 +630,24 @@ async function loadAuthors() {
 }
 
 let searchTimer;
+
+const shelfSwitch = document.querySelector('.shelf-switch');
+
+function showShelf() {
+    shelfSwitch.querySelectorAll('button').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.shelf === state.shelf));
+    });
+}
+
+shelfSwitch.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-shelf]');
+    if (!button) return;
+    state.shelf = button.dataset.shelf;
+    state.page = 1;
+    saveStateToUrl('push');
+    showShelf();
+    loadBooks();
+});
 
 sortSelect.addEventListener('change', () => {
     state.sort = sortSelect.value;
@@ -739,6 +834,10 @@ booksList.addEventListener('click', async (event) => {
         }
         return;
     }
+    if (button.dataset.action === 'mark') {
+        toggleMark(button);
+        return;
+    }
     closeMenus();
     button.closest('.book-actions').querySelector('.more').focus();
     const book = currentBooks.get(Number(button.dataset.id));
@@ -755,6 +854,7 @@ booksList.addEventListener('click', async (event) => {
     if (!confirm(`Usunąć książkę „${book.title}”?`)) return;
     try {
         await apiSend(`books?id=eq.${book.id}`, 'DELETE');
+        forgetBook(book.id);
         toast(`Usunięto książkę: ${book.title}.`);
         await refreshAll();
     } catch (error) {
