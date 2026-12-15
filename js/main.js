@@ -5,6 +5,7 @@ import { loadBooks, showBooksView } from './books.js';
 import { loadHero } from './hero.js';
 import './author-editor.js';
 import './book-editor.js';
+import './login.js';
 import './theme.js';
 
 window.addEventListener('popstate', () => {

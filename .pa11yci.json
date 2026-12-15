@@ -46,10 +46,10 @@
       "url": "http://127.0.0.1:8080/index.html",
       "actions": [
         "wait for element #books-list .book to be visible",
-        "click element .topbar [data-open=\"book-form\"]",
-        "wait for element #book-dialog to be visible",
-        "click element #book-form button[type=\"submit\"]",
-        "wait for element #book-title-error to be visible"
+        "click element #edit-mode-button",
+        "wait for element #login-dialog to be visible",
+        "click element #login-form button[type=\"submit\"]",
+        "wait for element #login-email-error to be visible"
       ]
     }
   ]

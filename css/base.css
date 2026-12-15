@@ -133,6 +133,11 @@ button[type="submit"]:hover {
     color: var(--text-2);
 }
 
+:root:not([data-signed-in]) .signed-in-only,
+:root[data-signed-in] .signed-out-only {
+    display: none;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

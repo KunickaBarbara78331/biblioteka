@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { accessToken, forgetSession } from './auth.js';
 
 async function request(path, options = {}) {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -30,15 +31,23 @@ export async function apiWithCount(path, signal) {
 }
 
 export async function apiSend(path, method, body) {
+    const headers = {
+        apikey: SUPABASE_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+    };
+    const token = await accessToken();
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
         method,
-        headers: {
-            apikey: SUPABASE_KEY,
-            'Content-Type': 'application/json',
-            Prefer: 'return=representation',
-        },
+        headers,
         body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (response.status === 401) {
+        forgetSession();
+    }
     if (!response.ok) {
         const details = await response.json().catch(() => ({}));
         const error = new Error(details.message || `HTTP ${response.status}`);

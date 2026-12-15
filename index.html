@@ -23,6 +23,10 @@
     </head>
 <body>
     <a class="skip-link" href="#main">Przejdź do treści</a>
+    <section class="edit-bar signed-in-only" aria-label="Tryb edycji" tabindex="-1">
+        <p><span aria-hidden="true">&#x270E;</span> <strong>Tryb edycji</strong> · <span id="edit-bar-email"></span></p>
+        <button type="button" id="end-edit-button">Zakończ edycję</button>
+    </section>
 
     <header class="topbar">
         <h1 class="logo"><a href="./"><span class="logo-mark" aria-hidden="true">B</span>Biblioteka</a></h1>
@@ -32,7 +36,8 @@
         </div>
         <div class="topbar-actions">
             <button type="button" id="theme-toggle" class="icon-btn" aria-label="Włącz tryb ciemny">&#x263E;</button>
-            <button type="button" class="button primary" data-open="book-form">+<span class="button-label"> Dodaj książkę</span></button>
+            <button type="button" class="button primary signed-in-only" data-open="book-form">+<span class="button-label"> Dodaj książkę</span></button>
+            <button type="button" id="edit-mode-button" class="button secondary signed-out-only"><span aria-hidden="true">&#x270E;</span><span class="button-label"> Edytuj katalog</span></button>
         </div>
     </header>
 
@@ -40,7 +45,7 @@
         <nav class="sidebar" aria-labelledby="authors-heading">
             <h2 id="authors-heading">Autorzy</h2>
             <ul id="authors-list"></ul>
-            <button type="button" class="sidebar-add" data-open="author-form">+ Nowy autor</button>
+            <button type="button" class="sidebar-add signed-in-only" data-open="author-form">+ Nowy autor</button>
         </nav>
 
         <main id="main">
@@ -52,7 +57,7 @@
                     <h2 class="hero-title">Półka pełna <em>innych światów</em></h2>
                     <p class="hero-lead">Od Asimova po Sandersona: przeglądaj ulubionych autorów, odkrywaj serie i buduj własną kolekcję.</p>
                     <div class="hero-actions">
-                        <button type="button" class="button primary" data-open="book-form">+ Dodaj książkę</button>
+                        <button type="button" class="button primary signed-in-only" data-open="book-form">+ Dodaj książkę</button>
                         <button type="button" id="random-book" class="button secondary"><span aria-hidden="true">&#x1F3B2;</span> Wylosuj coś do czytania</button>
                     </div>
                     <div id="random-result" class="random-result" role="status" aria-live="polite" hidden></div>
@@ -73,7 +78,7 @@
                     <h2 id="author-name"></h2>
                     <p id="author-country"></p>
                 </div>
-                <div class="author-actions">
+                <div class="author-actions signed-in-only">
                     <button type="button" id="edit-author" class="button glass">Edytuj autora</button>
                     <button type="button" id="delete-author" class="button glass">Usuń autora</button>
                 </div>
@@ -170,6 +175,27 @@
                     <div class="form-actions">
                         <button type="button" data-close>Anuluj</button>
                         <button type="submit">Dodaj autora</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="login-dialog" aria-labelledby="login-form-title">
+                <form id="login-form" class="form" data-title="Zaloguj się" novalidate>
+                    <div class="dialog-head">
+                        <h3 id="login-form-title">Zaloguj się</h3>
+                        <button type="button" class="icon-btn" data-close aria-label="Zamknij">&#x2715;</button>
+                    </div>
+                    <p class="field-hint">Przeglądać katalog może każdy. Dodawanie, edycja i usuwanie wymagają konta.</p>
+                    <label for="login-email-input">E-mail</label>
+                    <input id="login-email-input" type="email" name="email" required maxlength="254" autocomplete="username" aria-describedby="login-email-error">
+                    <p id="login-email-error" class="field-error" data-error-for="email"></p>
+                    <label for="login-password-input">Hasło</label>
+                    <input id="login-password-input" type="password" name="password" required autocomplete="current-password" aria-describedby="login-password-error">
+                    <p id="login-password-error" class="field-error" data-error-for="password"></p>
+                    <p class="form-message" role="status" aria-live="polite"></p>
+                    <div class="form-actions">
+                        <button type="button" data-close>Anuluj</button>
+                        <button type="submit">Zaloguj się</button>
                     </div>
                 </form>
             </dialog>

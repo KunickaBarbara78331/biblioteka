@@ -30,8 +30,25 @@ create table books (
 
 create index books_author_id_idx on books (author_id);
 
-create policy "anon full access" on authors
-  for all to anon using (true) with check (true);
+alter table authors enable row level security;
+alter table books enable row level security;
 
-create policy "anon full access" on books
-  for all to anon using (true) with check (true);
+revoke insert, update, delete, truncate on authors, books from anon;
+
+create policy "everyone can read" on authors
+  for select to anon, authenticated using (true);
+create policy "signed in can insert" on authors
+  for insert to authenticated with check (true);
+create policy "signed in can update" on authors
+  for update to authenticated using (true) with check (true);
+create policy "signed in can delete" on authors
+  for delete to authenticated using (true);
+
+create policy "everyone can read" on books
+  for select to anon, authenticated using (true);
+create policy "signed in can insert" on books
+  for insert to authenticated with check (true);
+create policy "signed in can update" on books
+  for update to authenticated using (true) with check (true);
+create policy "signed in can delete" on books
+  for delete to authenticated using (true);

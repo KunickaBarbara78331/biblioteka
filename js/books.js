@@ -47,7 +47,7 @@ function bookMenu(book) {
     const menu = el('div', undefined, 'menu');
     menu.hidden = true;
     menu.append(actionButton('Edytuj', 'edit', book.id), actionButton('Usuń', 'delete', book.id));
-    const actions = el('div', undefined, 'book-actions');
+    const actions = el('div', undefined, 'book-actions signed-in-only');
     actions.append(more, menu);
     return actions;
 }

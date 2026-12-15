@@ -1,4 +1,5 @@
 import { apiSend } from './api.js';
+import { SIGN_IN_AGAIN } from './auth.js';
 import { state, saveStateToUrl } from './state.js';
 import { showErrors, setFormMessage, startEdit, startAdd, toast } from './ui.js';
 import { currentAuthor, detailsSection } from './authors.js';
@@ -47,6 +48,8 @@ document.querySelector('#delete-author').addEventListener('click', async () => {
         console.error(error);
         if (error.code === '23503') {
             toast('Nie można usunąć autora, który ma książki. Najpierw usuń je lub przypisz innemu autorowi.', 'error');
+        } else if (error.status === 401) {
+            toast(SIGN_IN_AGAIN, 'error');
         } else {
             toast('Nie udało się usunąć autora. Spróbuj ponownie.', 'error');
         }
@@ -81,7 +84,7 @@ authorForm.addEventListener('submit', async (event) => {
         await refreshAll();
     } catch (error) {
         console.error(error);
-        setFormMessage(authorForm, 'Nie udało się zapisać autora. Spróbuj ponownie.', true);
+        setFormMessage(authorForm, error.status === 401 ? SIGN_IN_AGAIN : 'Nie udało się zapisać autora. Spróbuj ponownie.', true);
     } finally {
         button.disabled = false;
     }

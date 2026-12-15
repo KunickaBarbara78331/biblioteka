@@ -1,4 +1,5 @@
 import { apiSend } from './api.js';
+import { SIGN_IN_AGAIN } from './auth.js';
 import { state } from './state.js';
 import { showErrors, setFormMessage, startEdit, startAdd, toast } from './ui.js';
 import { forgetBook } from './shelves.js';
@@ -82,6 +83,8 @@ bookForm.addEventListener('submit', async (event) => {
         if (error.code === '23505') {
             setFormMessage(bookForm, '');
             showErrors(bookForm, { title: 'Ta książka już jest w katalogu: ten sam tytuł i autor.' });
+        } else if (error.status === 401) {
+            setFormMessage(bookForm, SIGN_IN_AGAIN, true);
         } else {
             console.error(error);
             setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
@@ -116,6 +119,6 @@ booksList.addEventListener('click', async (event) => {
         await refreshAll();
     } catch (error) {
         console.error(error);
-        toast('Nie udało się usunąć książki.', 'error');
+        toast(error.status === 401 ? SIGN_IN_AGAIN : 'Nie udało się usunąć książki.', 'error');
     }
 });

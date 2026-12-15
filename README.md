@@ -14,7 +14,8 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 - autorzy w panelu bocznym z liczbą książek, strona autora z rozmytą okładką w tle
 - wyszukiwanie po tytule (także bez polskich znaków: „zycz” znajdzie „Ostatnie życzenie”), filtr po autorze, sortowanie i paginacja, a stan zapisany w adresie URL (działają przyciski Wstecz i Dalej oraz linki do konkretnego widoku)
 - alfabet polski przy sortowaniu (Ś po S, Ż po Z)
-- dodawanie, edycja i usuwanie autorów i książek w oknach dialogowych, z walidacją pól
+- przeglądanie dla wszystkich, a dodawanie, edycja i usuwanie autorów i książek w trybie edycji, po zalogowaniu (konta zakłada właścicielka, rejestracji nie ma)
+- okna dialogowe z walidacją pól
 - podpowiedzi z Open Library przy wpisywaniu tytułu: wybór podpowiedzi uzupełnia tytuł, rok, autora i okładkę, a książki, które już są w katalogu, są oznaczone
 - wybór okładki spośród wszystkich wydań książki w Open Library, polskie wydania na początku, przy dodawaniu i przy edycji
 - półki „Ulubione” i „Przeczytane”: oznaczenia zapisane w przeglądarce, bez logowania
@@ -25,7 +26,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 ## Technologie
 
 - HTML, CSS i JavaScript bez frameworków i bez kroku budowania
-- [Supabase](https://supabase.com): baza PostgreSQL z REST API (PostgREST), wywoływana przez `fetch`
+- [Supabase](https://supabase.com): baza PostgreSQL z REST API (PostgREST) i logowanie (Supabase Auth), wywoływane przez `fetch`, bez biblioteki supabase-js
 - [Open Library](https://openlibrary.org): dane książek, wyszukiwarka podpowiedzi (`search.json`), wydania (`editions.json`) i okładki
 - GitHub Pages: hosting
 - GitHub Actions: automatyczna kontrola jakości przy każdym pushu
@@ -34,19 +35,21 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 
 ```
 przeglądarka: index.html, css/, js/, img/          (GitHub Pages)
-        |                                              |
-        |  fetch, JSON, GET / POST / PATCH / DELETE    |  fetch, GET: podpowiedzi i okładki
-        v                                              v
-Supabase Data API (PostgREST)                    Open Library
-klucz publishable + polityki RLS                 search.json, editions.json, covers.openlibrary.org
-        |
-        v
-PostgreSQL: authors 1 --- N books
+        |              |                               |
+        |  logowanie   |  fetch, JSON                  |  fetch, GET: podpowiedzi i okładki
+        v              v                               v
+Supabase Auth    Supabase Data API (PostgREST)   Open Library
+(token JWT)      klucz publishable,              search.json, editions.json,
+                 zapis z tokenem JWT             covers.openlibrary.org
+                       |
+                       v
+PostgreSQL: authors 1 --- N books, polityki RLS
 ```
 
 - **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
 - **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, work_key, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Para `(author_id, title_search)` jest unikalna, więc tej samej książki nie da się dodać dwa razy, także z inną wielkością liter lub bez ogonków („MORT” = „Mort”). Baza odrzuca duplikat błędem 23505 (HTTP 409), a formularz pokazuje komunikat przy tytule. Ten sam tytuł u innego autora jest dozwolony. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet. `work_key` to identyfikator dzieła w Open Library (np. `/works/OL2577482W`), sprawdzany przez `check` wyrażeniem regularnym.
 - **Wyszukiwanie bez polskich znaków.** `title_search` to kolumna generowana: baza sama wylicza ją z tytułu (`lower` i rozszerzenie `unaccent` w funkcji `immutable_unaccent`), np. „Ostatnie życzenie” → „ostatnie zyczenie”. Przeglądarka normalizuje wpisany tekst tak samo (`normalize('NFD')`), więc wyniki są te same z ogonkami i bez.
+- **Logowanie i uprawnienia.** Czytać może każdy, a zapisywać tylko zalogowani. Logowanie to `POST /auth/v1/token?grant_type=password` z e-mailem i hasłem; Supabase Auth zwraca token JWT (ważny godzinę) i refresh token. Każde zapytanie zapisujące wysyła nagłówek `Authorization: Bearer <token>`, a token wygasający w ciągu minuty jest najpierw odświeżany (`grant_type=refresh_token`). Sesja jest w `localStorage`, więc odświeżenie strony nie wylogowuje. O dostępie decyduje baza, nie strona: rola `anon` (sam klucz publishable) ma tylko `SELECT`, bo prawa `INSERT`, `UPDATE` i `DELETE` są jej odebrane (`revoke`), a polityki RLS pozwalają zapisywać tylko roli `authenticated`. Zapis bez logowania kończy się błędem 401, także wysłany z pominięciem strony, np. curlem. Ukrywanie przycisków (atrybut `data-signed-in` na `<html>` i klasy `signed-in-only` / `signed-out-only`) to tylko wygoda, nie zabezpieczenie.
 - **Moduły JavaScript.** Kod jest podzielony na moduły ES (`<script type="module">`, `import` / `export`), każdy z jednym zadaniem. Zależności idą w jedną stronę, bez cykli: na dole konfiguracja i funkcje pomocnicze, wyżej widoki (lista książek, autorzy, baner), na górze edytory i `main.js`, który uruchamia stronę. Każdy moduł ma własny zakres, więc nic nie trafia do zmiennych globalnych, a ESLint sprawdza, czy każdy import istnieje i jest używany.
 - **Przepływ danych.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
 - **Podpowiedzi z Open Library.** Pole tytułu to combobox (wzorzec ARIA: `role="combobox"`, `role="listbox"`, `aria-activedescendant`), obsługiwany myszą i klawiaturą. Zapytanie idzie po 400 ms przerwy w pisaniu, a nowsze przerywa starsze (`AbortController`). Open Library szuka całych słów, więc ostatnie, niedokończone słowo jest wysyłane także z gwiazdką: „ostatnie zy” → `title:ostatnie AND (title:zy OR title:zy*)`. Tekst jest dzielony na słowa z liter i cyfr, więc znaki składni wyszukiwarki nie trafiają do zapytania. Dane z zewnętrznego API są wyświetlane przez `textContent`, a numer okładki jest sprawdzany przed zapisem. Autor jest dobierany z katalogu po nazwisku (ta sama normalizacja co w wyszukiwarce). Podpowiedzi, które już są w katalogu, dostają oznaczenie „w katalogu”: jedno zapytanie pobiera książki autorów z listy (`author_id=in.(…)`), a przeglądarka porównuje je według tej samej reguły co baza (autor + tytuł bez wielkości liter i ogonków).
@@ -69,7 +72,9 @@ css/forms.css           okna dialogowe, formularze, podpowiedzi, wybór okładki
 js/main.js              start strony i przyciski Wstecz / Dalej
 js/config.js            adresy Supabase i Open Library, liczba książek na stronie
 js/helpers.js           tworzenie elementów, normalizacja tekstu, odmiana liczebników
-js/api.js               zapytania do Supabase (fetch)
+js/api.js               zapytania do Supabase (fetch), przy zapisie z tokenem
+js/auth.js              sesja: logowanie, odświeżanie tokenu, wylogowanie
+js/login.js             tryb edycji: okno logowania i pasek „Tryb edycji”
 js/state.js             stan widoku i jego zapis w adresie URL
 js/ui.js                powiadomienia i wspólna obsługa formularzy w oknach
 js/covers.js            okładki z Covers API
@@ -109,7 +114,11 @@ python3 -m http.server 8000
 
 i otwarcie http://localhost:8000. Strona używa modułów JavaScript, więc nie zadziała po otwarciu pliku `index.html` prosto z dysku: przeglądarka wczytuje moduły tylko przez HTTP.
 
-Własna baza: w Supabase w SQL Editor uruchom `sql/schema.sql`, potem `sql/seed.sql`, a w `js/config.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
+Własna baza:
+
+1. W Supabase w SQL Editor uruchom `sql/schema.sql` (tabele, ograniczenia, prawa i polityki RLS), potem `sql/seed.sql`.
+2. W Authentication wyłącz rejestrację („Allow new users to sign up”) i logowanie anonimowe, a w Users dodaj konto (Add user, z „Auto Confirm User”).
+3. W `js/config.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
 
 ## Dostępność
 
@@ -128,7 +137,7 @@ Przy każdym pushu i pull requeście do `master` GitHub Actions uruchamia dwa za
 | HTML | [html-validate](https://html-validate.org) | poprawność HTML, wymagane atrybuty, użycie ARIA |
 | JavaScript | [ESLint](https://eslint.org) | błędy w kodzie, np. nieużywane zmienne i importy oraz nieznane nazwy |
 | CSS | [Stylelint](https://stylelint.io) | błędy w arkuszu, np. nieznane właściwości i powtórzone selektory |
-| Dostępność | [pa11y-ci](https://github.com/pa11y/pa11y-ci) z silnikiem axe | WCAG 2 AA w pięciu stanach strony: katalog, tryb ciemny z listą, strona autora, pusta półka, formularz z błędami |
+| Dostępność | [pa11y-ci](https://github.com/pa11y/pa11y-ci) z silnikiem axe | WCAG 2 AA w pięciu stanach strony: katalog, tryb ciemny z listą, strona autora, pusta półka, okno logowania z błędami |
 
 Świadome wyjątki w regułach:
 - `prefer-native-element` nie dotyczy `listbox`: podpowiedzi z miniaturami okładek nie da się zrobić natywnym `<select>`,
@@ -146,9 +155,16 @@ python3 -m http.server 8080 &
 npm run test:a11y
 ```
 
-## Bezpieczeństwo: świadome uproszczenie
+## Bezpieczeństwo
 
-Klucz publishable jest jawny z założenia, bo każda przeglądarka wysyła go do API. O tym, co wolno, decydują polityki Row Level Security w bazie. W tym projekcie polityka pozwala każdemu odwiedzającemu czytać i zmieniać dane, żeby dało się przetestować wszystkie funkcje bez zakładania konta. W prawdziwej aplikacji zapis byłby dostępny tylko po zalogowaniu (Supabase Auth), a polityki sprawdzałyby właściciela rekordu (`auth.uid()`). Dane startowe można w każdej chwili odtworzyć: `truncate books, authors restart identity;`, a potem `sql/seed.sql`.
+- **Klucz publishable jest jawny z założenia**, bo każda przeglądarka wysyła go do API. Sekretny klucz (secret / service_role) omija RLS i nigdy nie trafia do przeglądarki.
+- **Dwie warstwy w bazie:** prawa do tabel (`grant` / `revoke`) mówią, jakie operacje rola może wykonać w ogóle, a polityki RLS, których wierszy dotyczą. Bez `revoke` sama polityka RLS przy `UPDATE` i `DELETE` od niezalogowanego nie zwraca błędu, tylko zmienia 0 wierszy.
+- **Polityki:** `select` dla `anon` i `authenticated`, a `insert`, `update` i `delete` tylko dla `authenticated`, po jednej polityce na operację (każda odpowiada jednej metodzie HTTP).
+- **Kto ma konto:** rejestracja jest wyłączona, konta zakłada właścicielka w panelu Supabase. Logowanie anonimowe też jest wyłączone, bo anonimowy użytkownik dostaje rolę `authenticated`.
+- **Token po wylogowaniu:** wylogowanie unieważnia refresh token, ale wydany już token JWT działa do końca ważności (do godziny), bo API sprawdza tylko jego podpis i datę.
+- **Możliwe rozszerzenia:** właściciel rekordu (kolumna `created_by` i polityka `using (created_by = auth.uid())`) albo tabela redaktorów, gdyby rejestracja była otwarta.
+
+Dane startowe można w każdej chwili odtworzyć: `truncate books, authors restart identity;`, a potem `sql/seed.sql`.
 
 ## Źródła
 
