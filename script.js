@@ -787,16 +787,27 @@ authorForm.addEventListener('submit', async (event) => {
     }
 });
 
-const OL_SEARCH_URL = 'https://openlibrary.org/search.json';
+const OL_URL = 'https://openlibrary.org';
+const OL_SEARCH_URL = `${OL_URL}/search.json`;
+const WORK_KEY = /^\/works\/OL\d+W$/;
 const titleInput = bookForm.elements.title;
 const titleHint = document.querySelector('#book-title-hint');
 const hintText = titleHint.textContent;
 const olList = document.querySelector('#ol-list');
 const coverPick = bookForm.querySelector('.cover-pick');
+const coverThumb = coverPick.querySelector('.cover-pick-thumb');
+const coverLabel = coverPick.querySelector('.cover-pick-label');
+const coversButton = document.querySelector('#show-covers');
+const removeCoverButton = document.querySelector('#remove-cover');
+const coverHint = document.querySelector('#cover-hint');
+const coverChoice = document.querySelector('#cover-choice');
+const coverGrid = coverChoice.querySelector('.cover-grid');
 let suggestions = [];
 let activeIndex = -1;
 let suggestTimer;
 let suggestController;
+let coversController;
+let coversWorkKey = '';
 
 function validCover(id) {
     return Number.isInteger(id) && id > 0;
@@ -804,8 +815,19 @@ function validCover(id) {
 
 function setCover(id) {
     bookForm.elements.cover_id.value = id || '';
-    coverPick.hidden = !id;
-    if (id) coverPick.querySelector('.cover-pick-thumb').style.backgroundImage = `url("${coverUrl(id, 'S')}")`;
+    coverThumb.hidden = !id;
+    coverThumb.style.backgroundImage = id ? `url("${coverUrl(id, 'S')}")` : '';
+    coverLabel.textContent = id ? 'Okładka' : 'Bez okładki';
+    coversButton.textContent = id ? 'Inne okładki' : 'Wybierz okładkę';
+    removeCoverButton.hidden = !id;
+}
+
+function closeCovers() {
+    coversController?.abort();
+    coverChoice.hidden = true;
+    coverGrid.replaceChildren();
+    coverHint.textContent = '';
+    coversButton.setAttribute('aria-expanded', 'false');
 }
 
 function closeSuggestions() {
@@ -820,9 +842,11 @@ function closeSuggestions() {
     titleHint.textContent = hintText;
 }
 
-function prepareBookForm(coverId) {
+function prepareBookForm(coverId, workKey) {
     closeSuggestions();
+    closeCovers();
     setCover(coverId);
+    bookForm.elements.work_key.value = workKey || '';
 }
 
 function suggestionOption(doc, index) {
@@ -894,7 +918,7 @@ async function fetchSuggestions(query) {
     suggestController = new AbortController();
     const params = new URLSearchParams({
         q: query,
-        fields: 'title,author_name,first_publish_year,cover_i',
+        fields: 'key,title,author_name,first_publish_year,cover_i',
         limit: 6,
     });
     titleHint.textContent = 'Szukam w Open Library…';
@@ -924,6 +948,8 @@ function pickSuggestion(index) {
     titleInput.value = doc.title;
     if (doc.first_publish_year) bookForm.elements.year.value = doc.first_publish_year;
     if (validCover(doc.cover_i)) setCover(doc.cover_i);
+    bookForm.elements.work_key.value = WORK_KEY.test(doc.key) ? doc.key : '';
+    closeCovers();
     const authorName = doc.author_name ? doc.author_name[0] : '';
     const author = findAuthor(doc);
     if (author) bookForm.elements.author_id.value = author.value;
@@ -939,6 +965,7 @@ function pickSuggestion(index) {
 
 titleInput.addEventListener('input', () => {
     closeSuggestions();
+    closeCovers();
     const query = olQuery(titleInput.value);
     if (titleInput.value.trim().length < 3 || !query) return;
     suggestTimer = setTimeout(() => fetchSuggestions(query), 400);
@@ -971,9 +998,129 @@ olList.addEventListener('click', (event) => {
     if (option) pickSuggestion(Number(option.dataset.index));
 });
 
-document.querySelector('#remove-cover').addEventListener('click', () => {
+function plural(count, one, few, many) {
+    if (count === 1) return one;
+    const units = count % 10;
+    const tens = count % 100;
+    return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
+}
+
+async function findWork(signal) {
+    const known = bookForm.elements.work_key.value;
+    if (known) return { key: known };
+    const author = bookForm.elements.author_id.selectedOptions[0];
+    const params = new URLSearchParams({
+        q: titleInput.value.trim(),
+        author: author.textContent,
+        fields: 'key,title',
+        limit: 1,
+    });
+    const response = await fetch(`${OL_SEARCH_URL}?${params}`, { signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const [doc] = (await response.json()).docs;
+    return doc && WORK_KEY.test(doc.key) ? doc : null;
+}
+
+function editionCovers(entries, current) {
+    const covers = new Map();
+    entries.forEach((edition) => {
+        const polish = (edition.languages || []).some((language) => language.key === '/languages/pol');
+        const year = Number(String(edition.publish_date || '').match(/\d{4}/)?.[0]) || null;
+        (edition.covers || []).forEach((id) => {
+            if (validCover(id) && !covers.has(id)) covers.set(id, { id, polish, year });
+        });
+    });
+    if (validCover(current) && !covers.has(current)) covers.set(current, { id: current, polish: false, year: null });
+    const rank = (cover) => (cover.id === current ? 2 : 0) + (cover.polish ? 1 : 0);
+    return [...covers.values()].sort((a, b) => rank(b) - rank(a) || (b.year || 0) - (a.year || 0));
+}
+
+function coverOption(cover, current) {
+    const option = el('label', undefined, 'cover-option');
+    const input = el('input', undefined, 'visually-hidden');
+    input.type = 'radio';
+    input.name = 'cover_choice';
+    input.value = cover.id;
+    input.checked = cover.id === current;
+    const img = el('img');
+    img.src = coverUrl(cover.id);
+    img.alt = '';
+    img.loading = 'lazy';
+    img.width = 180;
+    img.height = 270;
+    img.addEventListener('load', () => {
+        if (img.naturalWidth < 2) option.remove();
+    });
+    img.addEventListener('error', () => option.remove());
+    option.append(input, img);
+    if (cover.id === current) {
+        option.append(el('span', 'obecna', 'cover-option-tag'));
+    } else if (cover.polish) {
+        option.append(el('span', 'polskie', 'cover-option-tag'));
+    }
+    option.append(el('span', cover.year ? String(cover.year) : 'rok nieznany'));
+    return option;
+}
+
+async function showCovers() {
+    const known = bookForm.elements.work_key.value;
+    if (!known && (!titleInput.value.trim() || !bookForm.elements.author_id.value)) {
+        coverHint.textContent = 'Wpisz tytuł i wybierz autora, żeby wyszukać okładki.';
+        return;
+    }
+    coversController = new AbortController();
+    const { signal } = coversController;
+    coversButton.setAttribute('aria-expanded', 'true');
+    coverHint.textContent = 'Szukam okładek w Open Library…';
+    try {
+        const work = await findWork(signal);
+        if (!work) {
+            coverHint.textContent = 'Nie znaleziono tej książki w Open Library.';
+            return;
+        }
+        const response = await fetch(`${OL_URL}${work.key}/editions.json?limit=100`, { signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const current = Number(bookForm.elements.cover_id.value);
+        const covers = editionCovers(data.entries, current);
+        coversWorkKey = work.key;
+        if (covers.length === 0) {
+            coverHint.textContent = 'Open Library nie ma okładek wydań tej książki.';
+            return;
+        }
+        coverGrid.replaceChildren(...covers.map((cover) => coverOption(cover, current)));
+        coverChoice.hidden = false;
+        const polish = covers.filter((cover) => cover.polish).length;
+        const found = work.title ? `Znaleziono w Open Library: „${work.title}”. ` : '';
+        coverHint.textContent = `${found}${covers.length} ${plural(covers.length, 'okładka', 'okładki', 'okładek')} · polskie wydania: ${polish}.`;
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        console.error(error);
+        coverHint.textContent = 'Nie udało się pobrać okładek. Spróbuj ponownie później.';
+    } finally {
+        coversButton.setAttribute('aria-expanded', String(!coverChoice.hidden));
+    }
+}
+
+coversButton.addEventListener('click', () => {
+    if (coversButton.getAttribute('aria-expanded') === 'true') {
+        closeCovers();
+    } else {
+        showCovers();
+    }
+});
+
+coverGrid.addEventListener('change', (event) => {
+    setCover(Number(event.target.value));
+    bookForm.elements.work_key.value = coversWorkKey;
+});
+
+bookForm.elements.author_id.addEventListener('change', closeCovers);
+
+removeCoverButton.addEventListener('click', () => {
     setCover(null);
-    titleInput.focus();
+    closeCovers();
+    coversButton.focus();
 });
 
 bookForm.addEventListener('submit', async (event) => {
@@ -984,6 +1131,7 @@ bookForm.addEventListener('submit', async (event) => {
         year: Number(formData.get('year')),
         author_id: Number(formData.get('author_id')),
         cover_id: Number(formData.get('cover_id')) || null,
+        work_key: formData.get('work_key') || null,
     };
     const errors = validateBook(data);
     showErrors(bookForm, errors);
@@ -994,7 +1142,13 @@ bookForm.addEventListener('submit', async (event) => {
     setFormMessage(bookForm, 'Zapisywanie…');
     try {
         const editId = bookForm.dataset.editId;
-        const payload = { title: data.title, year: data.year, author_id: data.author_id, cover_id: data.cover_id };
+        const payload = {
+            title: data.title,
+            year: data.year,
+            author_id: data.author_id,
+            cover_id: data.cover_id,
+            work_key: data.work_key,
+        };
         const [saved] = editId
             ? await apiSend(`books?id=eq.${editId}`, 'PATCH', payload)
             : await apiSend('books', 'POST', payload);
@@ -1039,7 +1193,7 @@ booksList.addEventListener('click', async (event) => {
     const book = currentBooks.get(Number(button.dataset.id));
 
     if (button.dataset.action === 'edit') {
-        prepareBookForm(book.cover_id);
+        prepareBookForm(book.cover_id, book.work_key);
         startEdit(bookForm, book.id, {
             title: book.title,
             year: book.year,

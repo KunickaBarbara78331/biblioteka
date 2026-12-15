@@ -16,6 +16,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 - alfabet polski przy sortowaniu (Ś po S, Ż po Z)
 - dodawanie, edycja i usuwanie autorów i książek w oknach dialogowych, z walidacją pól
 - podpowiedzi z Open Library przy wpisywaniu tytułu: wybór podpowiedzi uzupełnia tytuł, rok, autora i okładkę, a książki, które już są w katalogu, są oznaczone
+- wybór okładki spośród wszystkich wydań książki w Open Library, polskie wydania na początku, przy dodawaniu i przy edycji
 - półki „Ulubione” i „Przeczytane”: oznaczenia zapisane w przeglądarce, bez logowania
 - losowanie książki do czytania
 - tryb jasny i ciemny (domyślnie według ustawień systemu)
@@ -25,7 +26,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 
 - HTML, CSS i JavaScript bez frameworków i bez kroku budowania
 - [Supabase](https://supabase.com): baza PostgreSQL z REST API (PostgREST), wywoływana przez `fetch`
-- [Open Library](https://openlibrary.org): dane książek, wyszukiwarka podpowiedzi (`search.json`) i okładki
+- [Open Library](https://openlibrary.org): dane książek, wyszukiwarka podpowiedzi (`search.json`), wydania (`editions.json`) i okładki
 - GitHub Pages: hosting
 - GitHub Actions: automatyczna kontrola jakości przy każdym pushu
 
@@ -37,17 +38,18 @@ przeglądarka: index.html + style.css + script.js   (GitHub Pages)
         |  fetch, JSON, GET / POST / PATCH / DELETE    |  fetch, GET: podpowiedzi i okładki
         v                                              v
 Supabase Data API (PostgREST)                    Open Library
-klucz publishable + polityki RLS                 search.json, covers.openlibrary.org
+klucz publishable + polityki RLS                 search.json, editions.json, covers.openlibrary.org
         |
         v
 PostgreSQL: authors 1 --- N books
 ```
 
 - **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
-- **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Para `(author_id, title_search)` jest unikalna, więc tej samej książki nie da się dodać dwa razy, także z inną wielkością liter lub bez ogonków („MORT” = „Mort”). Baza odrzuca duplikat błędem 23505 (HTTP 409), a formularz pokazuje komunikat przy tytule. Ten sam tytuł u innego autora jest dozwolony. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet.
+- **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, work_key, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Para `(author_id, title_search)` jest unikalna, więc tej samej książki nie da się dodać dwa razy, także z inną wielkością liter lub bez ogonków („MORT” = „Mort”). Baza odrzuca duplikat błędem 23505 (HTTP 409), a formularz pokazuje komunikat przy tytule. Ten sam tytuł u innego autora jest dozwolony. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet. `work_key` to identyfikator dzieła w Open Library (np. `/works/OL2577482W`), sprawdzany przez `check` wyrażeniem regularnym.
 - **Wyszukiwanie bez polskich znaków.** `title_search` to kolumna generowana: baza sama wylicza ją z tytułu (`lower` i rozszerzenie `unaccent` w funkcji `immutable_unaccent`), np. „Ostatnie życzenie” → „ostatnie zyczenie”. Przeglądarka normalizuje wpisany tekst tak samo (`normalize('NFD')`), więc wyniki są te same z ogonkami i bez.
 - **Przepływ w `script.js`.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
 - **Podpowiedzi z Open Library.** Pole tytułu to combobox (wzorzec ARIA: `role="combobox"`, `role="listbox"`, `aria-activedescendant`), obsługiwany myszą i klawiaturą. Zapytanie idzie po 400 ms przerwy w pisaniu, a nowsze przerywa starsze (`AbortController`). Open Library szuka całych słów, więc ostatnie, niedokończone słowo jest wysyłane także z gwiazdką: „ostatnie zy” → `title:ostatnie AND (title:zy OR title:zy*)`. Tekst jest dzielony na słowa z liter i cyfr, więc znaki składni wyszukiwarki nie trafiają do zapytania. Dane z zewnętrznego API są wyświetlane przez `textContent`, a numer okładki jest sprawdzany przed zapisem. Autor jest dobierany z katalogu po nazwisku (ta sama normalizacja co w wyszukiwarce). Podpowiedzi, które już są w katalogu, dostają oznaczenie „w katalogu”: jedno zapytanie pobiera książki autorów z listy (`author_id=in.(…)`), a przeglądarka porównuje je według tej samej reguły co baza (autor + tytuł bez wielkości liter i ogonków).
+- **Wybór okładki z wydań.** W Open Library jedno dzieło (np. „Ostatnie życzenie”) ma wiele wydań, a każde własną okładkę. Strona pobiera do 100 wydań dzieła (`/works/…/editions.json`), zbiera ich okładki bez powtórzeń i układa je tak: obecna, potem polskie wydania (`languages` = `/languages/pol`), potem pozostałe od najnowszych. Okładki to zwykłe przyciski radio w `fieldset`, więc strzałki i czytnik ekranu działają bez dodatkowego kodu. Dzieło jest znane z wybranej podpowiedzi albo z kolumny `work_key`, a dla książek wpisanych ręcznie strona szuka go po tytule i autorze i pokazuje, co znalazła, bo wyszukiwanie czasem myli dzieła. Okładki ładują się dopiero przy przewijaniu (`loading="lazy"`), a puste obrazki z Covers API są pomijane.
 - **Półki w `localStorage`.** Oznaczenia „ulubiona” i „przeczytana” są prywatne dla przeglądarki, więc nie trafiają do bazy. To tablice id w JSON pod kluczami `biblioteka.favorites` i `biblioteka.read`, a w kodzie zbiory `Set`. Uszkodzone dane są pomijane bez błędu. Półka filtruje książki w zapytaniu do bazy (`id=in.(…)`), więc paginacja, licznik wyników, sortowanie i wyszukiwanie działają na półce tak samo jak na całym katalogu.
 - **Obsługa błędów i ładowania.** Wszystkie zapytania są asynchroniczne (`async`/`await`), z komunikatem „Ładowanie…”, przerywaniem nieaktualnych zapytań (`AbortController`) i komunikatami błędów dla użytkownika. Po każdej zmianie dane są pobierane ponownie z bazy, więc to, co widać, jest tym, co zapisano.
 

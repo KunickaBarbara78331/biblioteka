@@ -129,11 +129,18 @@
                     </select>
                     <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
                     <input type="hidden" name="cover_id">
-                    <div class="cover-pick" hidden>
-                        <span class="cover-pick-thumb"></span>
-                        <span>Okładka z Open Library</span>
-                        <button type="button" class="link-button" id="remove-cover">Usuń okładkę</button>
+                    <input type="hidden" name="work_key">
+                    <div class="cover-pick">
+                        <span class="cover-pick-thumb" hidden></span>
+                        <span class="cover-pick-label">Bez okładki</span>
+                        <button type="button" class="link-button" id="show-covers" aria-expanded="false" aria-controls="cover-choice">Wybierz okładkę</button>
+                        <button type="button" class="link-button" id="remove-cover" hidden>Usuń okładkę</button>
                     </div>
+                    <p id="cover-hint" class="field-hint cover-hint" aria-live="polite"></p>
+                    <fieldset id="cover-choice" class="cover-choice" hidden>
+                        <legend class="visually-hidden">Okładki wydań z Open Library</legend>
+                        <div class="cover-grid"></div>
+                    </fieldset>
                     <p class="form-message" role="status" aria-live="polite"></p>
                     <div class="form-actions">
                         <button type="button" data-close>Anuluj</button>

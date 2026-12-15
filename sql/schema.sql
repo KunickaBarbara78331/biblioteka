@@ -23,6 +23,7 @@ create table books (
   year int check (year between 1 and 2100),
   author_id bigint not null references authors (id) on delete restrict,
   cover_id bigint check (cover_id > 0),
+  work_key text check (work_key ~ '^/works/OL[0-9]+W$'),
   title_search text generated always as (lower(public.immutable_unaccent(title))) stored,
   constraint books_author_title_unique unique (author_id, title_search)
 );
