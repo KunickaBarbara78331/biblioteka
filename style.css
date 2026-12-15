@@ -1043,6 +1043,17 @@ dialog .form {
     font-size: 0.85rem;
 }
 
+.ol-owned {
+    justify-self: start;
+    margin-top: 0.2rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--text-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
 .cover-pick {
     display: flex;
     align-items: center;

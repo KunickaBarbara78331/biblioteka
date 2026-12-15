@@ -79,8 +79,8 @@ async function request(path, options = {}) {
     return response;
 }
 
-async function api(path) {
-    const response = await request(path);
+async function api(path, options) {
+    const response = await request(path, options);
     return response.json();
 }
 
@@ -846,6 +846,7 @@ function suggestionOption(doc, index) {
         el('span', doc.title, 'ol-title'),
         el('span', [author, doc.first_publish_year].filter(Boolean).join(' · '), 'ol-sub'),
     );
+    if (doc.owned) text.append(el('span', 'w katalogu', 'ol-owned'));
     option.append(thumb, text);
     return option;
 }
@@ -871,6 +872,24 @@ function olQuery(text) {
     return [...words.map((word) => `title:${word}`), `(title:${last} OR title:${last}*)`].join(' AND ');
 }
 
+function findAuthor(doc) {
+    const name = doc.author_name ? doc.author_name[0] : '';
+    return [...bookForm.elements.author_id.options].find((option) => {
+        return option.value && normalize(option.textContent) === normalize(name);
+    });
+}
+
+async function markOwned(docs, signal) {
+    const authorIds = new Set(docs.map((doc) => findAuthor(doc)?.value).filter(Boolean));
+    if (authorIds.size === 0) return;
+    const rows = await api(`books?select=id,author_id,title_search&author_id=in.(${[...authorIds].join(',')})`, { signal });
+    const editId = Number(bookForm.dataset.editId);
+    const owned = new Set(rows.filter((row) => row.id !== editId).map((row) => `${row.author_id}|${row.title_search}`));
+    docs.forEach((doc) => {
+        doc.owned = owned.has(`${findAuthor(doc)?.value}|${normalize(doc.title)}`);
+    });
+}
+
 async function fetchSuggestions(query) {
     suggestController = new AbortController();
     const params = new URLSearchParams({
@@ -883,11 +902,12 @@ async function fetchSuggestions(query) {
         const response = await fetch(`${OL_SEARCH_URL}?${params}`, { signal: suggestController.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
+        await markOwned(data.docs, suggestController.signal);
         showSuggestions(data.docs);
     } catch (error) {
         if (error.name === 'AbortError') return;
         console.error(error);
-        titleHint.textContent = 'Nie udało się połączyć z Open Library. Możesz wpisać dane ręcznie.';
+        titleHint.textContent = 'Nie udało się pobrać podpowiedzi. Możesz wpisać dane ręcznie.';
     }
 }
 
@@ -905,14 +925,16 @@ function pickSuggestion(index) {
     if (doc.first_publish_year) bookForm.elements.year.value = doc.first_publish_year;
     if (validCover(doc.cover_i)) setCover(doc.cover_i);
     const authorName = doc.author_name ? doc.author_name[0] : '';
-    const author = [...bookForm.elements.author_id.options].find((option) => {
-        return option.value && normalize(option.textContent) === normalize(authorName);
-    });
+    const author = findAuthor(doc);
     if (author) bookForm.elements.author_id.value = author.value;
     closeSuggestions();
-    setFormMessage(bookForm, author || !authorName
-        ? 'Uzupełniono dane z Open Library. Sprawdź je i zapisz.'
-        : `Uzupełniono dane z Open Library. Autora „${authorName}” nie ma w katalogu: wybierz innego albo najpierw go dodaj.`);
+    let message = 'Uzupełniono dane z Open Library. Sprawdź je i zapisz.';
+    if (doc.owned) {
+        message = 'Ta książka już jest w katalogu. Wybierz inną podpowiedź albo zamknij okno.';
+    } else if (!author && authorName) {
+        message = `Uzupełniono dane z Open Library. Autora „${authorName}” nie ma w katalogu: wybierz innego albo najpierw go dodaj.`;
+    }
+    setFormMessage(bookForm, message, doc.owned);
 }
 
 titleInput.addEventListener('input', () => {
