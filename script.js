@@ -983,8 +983,13 @@ bookForm.addEventListener('submit', async (event) => {
         toast(editId ? `Zapisano zmiany: ${saved.title}.` : `Dodano książkę: ${saved.title}.`);
         await refreshAll();
     } catch (error) {
-        console.error(error);
-        setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
+        if (error.code === '23505') {
+            setFormMessage(bookForm, '');
+            showErrors(bookForm, { title: 'Ta książka już jest w katalogu: ten sam tytuł i autor.' });
+        } else {
+            console.error(error);
+            setFormMessage(bookForm, 'Nie udało się zapisać książki. Spróbuj ponownie.', true);
+        }
     } finally {
         button.disabled = false;
     }

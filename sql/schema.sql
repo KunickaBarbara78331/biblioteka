@@ -23,7 +23,8 @@ create table books (
   year int check (year between 1 and 2100),
   author_id bigint not null references authors (id) on delete restrict,
   cover_id bigint check (cover_id > 0),
-  title_search text generated always as (lower(public.immutable_unaccent(title))) stored
+  title_search text generated always as (lower(public.immutable_unaccent(title))) stored,
+  constraint books_author_title_unique unique (author_id, title_search)
 );
 
 create index books_author_id_idx on books (author_id);
