@@ -1,0 +1,56 @@
+{
+  "defaults": {
+    "runners": [
+      "axe"
+    ],
+    "standard": "WCAG2AA",
+    "levelCapWhenNeedsReview": "warning",
+    "timeout": 60000,
+    "chromeLaunchConfig": {
+      "executablePath": "/usr/bin/google-chrome",
+      "args": [
+        "--no-sandbox",
+        "--force-prefers-reduced-motion"
+      ]
+    }
+  },
+  "urls": [
+    {
+      "url": "http://127.0.0.1:8080/index.html",
+      "actions": [
+        "wait for element #books-list .book to be visible"
+      ]
+    },
+    {
+      "url": "http://127.0.0.1:8080/index.html",
+      "actions": [
+        "wait for element #books-list .book to be visible",
+        "click element #theme-toggle",
+        "click element .view-switch [data-view=\"list\"]",
+        "wait for element .books.list to be visible"
+      ]
+    },
+    {
+      "url": "http://127.0.0.1:8080/index.html?author=1",
+      "actions": [
+        "wait for element #author-name to be visible"
+      ]
+    },
+    {
+      "url": "http://127.0.0.1:8080/index.html?shelf=favorites",
+      "actions": [
+        "wait for element #books-status to be visible"
+      ]
+    },
+    {
+      "url": "http://127.0.0.1:8080/index.html",
+      "actions": [
+        "wait for element #books-list .book to be visible",
+        "click element .topbar [data-open=\"book-form\"]",
+        "wait for element #book-dialog to be visible",
+        "click element #book-form button[type=\"submit\"]",
+        "wait for element #book-title-error to be visible"
+      ]
+    }
+  ]
+}

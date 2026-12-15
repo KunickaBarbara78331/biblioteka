@@ -115,7 +115,7 @@
                     </div>
                     <label for="book-title-input">Tytuł</label>
                     <div class="combo">
-                        <input id="book-title-input" name="title" required maxlength="200" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ol-list" aria-describedby="book-title-hint book-title-error">
+                        <input id="book-title-input" type="text" name="title" required maxlength="200" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ol-list" aria-describedby="book-title-hint book-title-error">
                         <ul id="ol-list" class="ol-list" role="listbox" aria-label="Podpowiedzi z Open Library" hidden></ul>
                     </div>
                     <p id="book-title-hint" class="field-hint" aria-live="polite">Po wpisaniu 3 liter pojawią się podpowiedzi z Open Library.</p>
@@ -130,7 +130,7 @@
                     <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
                     <input type="hidden" name="cover_id">
                     <div class="cover-pick" hidden>
-                        <img alt="" width="40" height="60">
+                        <span class="cover-pick-thumb"></span>
                         <span>Okładka z Open Library</span>
                         <button type="button" class="link-button" id="remove-cover">Usuń okładkę</button>
                     </div>
@@ -149,10 +149,10 @@
                         <button type="button" class="icon-btn" data-close aria-label="Zamknij">&#x2715;</button>
                     </div>
                     <label for="author-name-input">Imię i nazwisko</label>
-                    <input id="author-name-input" name="name" required maxlength="100" aria-describedby="author-name-error">
+                    <input id="author-name-input" type="text" name="name" required maxlength="100" aria-describedby="author-name-error">
                     <p id="author-name-error" class="field-error" data-error-for="name"></p>
                     <label for="author-country-input">Kraj (opcjonalnie)</label>
-                    <input id="author-country-input" name="country" maxlength="60" aria-describedby="author-country-error">
+                    <input id="author-country-input" type="text" name="country" maxlength="60" aria-describedby="author-country-error">
                     <p id="author-country-error" class="field-error" data-error-for="country"></p>
                     <p class="form-message" role="status" aria-live="polite"></p>
                     <div class="form-actions">

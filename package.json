@@ -1,0 +1,27 @@
+{
+  "name": "biblioteka",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "npm run lint:html && npm run lint:js && npm run lint:css",
+    "lint:html": "html-validate index.html",
+    "lint:js": "eslint script.js",
+    "lint:css": "stylelint style.css",
+    "test:a11y": "pa11y-ci"
+  },
+  "stylelint": {
+    "extends": "stylelint-config-recommended",
+    "rules": {
+      "no-descending-specificity": null
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "html-validate": "^11.29.0",
+    "pa11y-ci": "^5.0.0",
+    "stylelint": "^18.2.0",
+    "stylelint-config-recommended": "^19.1.0"
+  }
+}

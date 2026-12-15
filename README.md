@@ -1,5 +1,7 @@
 # Biblioteka
 
+[![Kontrola jakości](https://github.com/KunickaBarbara78331/biblioteka/actions/workflows/kontrola.yml/badge.svg)](https://github.com/KunickaBarbara78331/biblioteka/actions/workflows/kontrola.yml)
+
 Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej aplikacji. Projekt zaliczeniowy z przedmiotu Podstawy programowania stron internetowych (Vistula).
 
 **Strona:** https://kunickabarbara78331.github.io/biblioteka/
@@ -25,6 +27,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 - [Supabase](https://supabase.com): baza PostgreSQL z REST API (PostgREST), wywoływana przez `fetch`
 - [Open Library](https://openlibrary.org): dane książek, wyszukiwarka podpowiedzi (`search.json`) i okładki
 - GitHub Pages: hosting
+- GitHub Actions: automatyczna kontrola jakości przy każdym pushu
 
 ## Architektura
 
@@ -57,6 +60,13 @@ script.js       logika: zapytania do API, stan w URL, renderowanie, formularze
 favicon.svg     ikona karty
 sql/schema.sql  tabele, ograniczenia i polityki dostępu
 sql/seed.sql    dane startowe: 20 autorów i 110 książek
+
+.github/workflows/kontrola.yml  automatyczna kontrola jakości (GitHub Actions)
+package.json                    narzędzia kontroli i skrypty npm (tylko do sprawdzania kodu, strona ich nie potrzebuje)
+.nvmrc                          wersja Node.js dla narzędzi, ta sama lokalnie i na GitHubie
+.htmlvalidate.json              reguły html-validate
+eslint.config.js                reguły ESLint
+.pa11yci.json                   stany strony sprawdzane przez pa11y-ci
 ```
 
 ## Uruchomienie
@@ -77,7 +87,34 @@ Własna baza: w Supabase w SQL Editor uruchom `sql/schema.sql`, potem `sql/seed.
 - obsługa klawiaturą: link „Przejdź do treści”, widoczny fokus, okna `<dialog>` zamykane klawiszem Escape, menu akcji z `aria-expanded`
 - komunikaty dla czytników ekranu (`aria-live`), błędy formularzy powiązane z polami (`aria-describedby`, `aria-invalid`)
 - kontrast kolorów zgodny z WCAG AA w obu trybach, ograniczenie animacji przy `prefers-reduced-motion`
-- audyt [axe-core](https://github.com/dequelabs/axe-core): 0 naruszeń
+- audyt [axe-core](https://github.com/dequelabs/axe-core): 0 naruszeń, sprawdzane automatycznie przy każdym pushu
+
+## Kontrola jakości
+
+Przy każdym pushu i pull requeście do `master` GitHub Actions uruchamia dwa zadania (plik `.github/workflows/kontrola.yml`):
+
+| Zadanie | Narzędzie | Co sprawdza |
+|---|---|---|
+| HTML | [html-validate](https://html-validate.org) | poprawność HTML, wymagane atrybuty, użycie ARIA |
+| JavaScript | [ESLint](https://eslint.org) | błędy w kodzie, np. nieużywane zmienne i nieznane nazwy |
+| CSS | [Stylelint](https://stylelint.io) | błędy w arkuszu, np. nieznane właściwości i powtórzone selektory |
+| Dostępność | [pa11y-ci](https://github.com/pa11y/pa11y-ci) z silnikiem axe | WCAG 2 AA w pięciu stanach strony: katalog, tryb ciemny z listą, strona autora, pusta półka, formularz z błędami |
+
+Świadome wyjątki w regułach:
+- `prefer-native-element` nie dotyczy `listbox`: podpowiedzi z miniaturami okładek nie da się zrobić natywnym `<select>`,
+- `empty-heading` wyłączone: nagłówek autora wypełnia JavaScript, a do tego czasu cała sekcja jest ukryta,
+- `no-descending-specificity` wyłączone: reguła zgłasza selektory, które nigdy nie trafiają w ten sam element (np. `.fan .cover` i `.books.grid .cover`),
+- przypadki, których axe nie umie rozstrzygnąć (tekst na gradiencie, okładce lub półprzezroczystym tle), są ostrzeżeniami, a nie błędami (`levelCapWhenNeedsReview`); sprawdzone ręcznie w obu trybach,
+- test dostępności działa bez animacji (`--force-prefers-reduced-motion`), żeby kontrast nie był mierzony w połowie przejścia kolorów przy zmianie motywu i otwieraniu okna.
+
+Lokalnie (Node.js w wersji z `.nvmrc`, Google Chrome):
+
+```
+PUPPETEER_SKIP_DOWNLOAD=true npm ci
+npm run lint
+python3 -m http.server 8080 &
+npm run test:a11y
+```
 
 ## Bezpieczeństwo: świadome uproszczenie
 

@@ -805,7 +805,7 @@ function validCover(id) {
 function setCover(id) {
     bookForm.elements.cover_id.value = id || '';
     coverPick.hidden = !id;
-    if (id) coverPick.querySelector('img').src = coverUrl(id, 'S');
+    if (id) coverPick.querySelector('.cover-pick-thumb').style.backgroundImage = `url("${coverUrl(id, 'S')}")`;
 }
 
 function closeSuggestions() {

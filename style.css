@@ -339,6 +339,7 @@ select[aria-invalid="true"] {
 
 main {
     min-width: 0;
+    scroll-margin-top: 5rem;
 }
 
 main h2 {
@@ -1015,15 +1016,11 @@ dialog .form {
     background: linear-gradient(160deg, #C0623A, #6E2C12);
 }
 
-.ol-thumb img,
-.cover-pick img {
-    display: block;
-    object-fit: cover;
-}
-
 .ol-thumb img {
+    display: block;
     width: 100%;
     height: 100%;
+    object-fit: cover;
 }
 
 .ol-text {
@@ -1065,10 +1062,12 @@ dialog .form {
     display: none;
 }
 
-.cover-pick img {
+.cover-pick-thumb {
+    flex: none;
     width: 2.5rem;
     height: 3.75rem;
     border-radius: 0.25rem;
+    background: var(--chip) center / cover no-repeat;
     box-shadow: 0 2px 6px rgba(var(--shadow-color), 0.25);
 }
 
@@ -1136,10 +1135,6 @@ dialog .form {
 
 .skip-link:focus {
     top: 0.75rem;
-}
-
-main {
-    scroll-margin-top: 5rem;
 }
 
 .site-footer {
