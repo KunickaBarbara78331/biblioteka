@@ -114,7 +114,11 @@
                         <button type="button" class="icon-btn" data-close aria-label="Zamknij">&#x2715;</button>
                     </div>
                     <label for="book-title-input">Tytuł</label>
-                    <input id="book-title-input" name="title" required maxlength="200" aria-describedby="book-title-error">
+                    <div class="combo">
+                        <input id="book-title-input" name="title" required maxlength="200" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ol-list" aria-describedby="book-title-hint book-title-error">
+                        <ul id="ol-list" class="ol-list" role="listbox" aria-label="Podpowiedzi z Open Library" hidden></ul>
+                    </div>
+                    <p id="book-title-hint" class="field-hint" aria-live="polite">Po wpisaniu 3 liter pojawią się podpowiedzi z Open Library.</p>
                     <p id="book-title-error" class="field-error" data-error-for="title"></p>
                     <label for="book-year-input">Rok wydania</label>
                     <input id="book-year-input" name="year" type="number" required min="1" step="1" aria-describedby="book-year-error">
@@ -124,6 +128,12 @@
                         <option value="">Wybierz autora</option>
                     </select>
                     <p id="book-author-error" class="field-error" data-error-for="author_id"></p>
+                    <input type="hidden" name="cover_id">
+                    <div class="cover-pick" hidden>
+                        <img alt="" width="40" height="60">
+                        <span>Okładka z Open Library</span>
+                        <button type="button" class="link-button" id="remove-cover">Usuń okładkę</button>
+                    </div>
                     <p class="form-message" role="status" aria-live="polite"></p>
                     <div class="form-actions">
                         <button type="button" data-close>Anuluj</button>

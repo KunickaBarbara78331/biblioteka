@@ -960,6 +960,111 @@ dialog .form {
     margin-right: -0.6rem;
 }
 
+.field-hint {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 0.85rem;
+}
+
+.combo {
+    position: relative;
+}
+
+.combo input {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.ol-list {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    left: 0;
+    z-index: 5;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0.3rem;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--raised);
+    box-shadow: 0 12px 30px rgba(var(--shadow-color), 0.25);
+    list-style: none;
+}
+
+.ol-option {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.ol-option:hover,
+.ol-option[aria-selected="true"] {
+    background: var(--accent-soft);
+}
+
+.ol-thumb {
+    flex: none;
+    width: 2.25rem;
+    height: 3.4rem;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: linear-gradient(160deg, #C0623A, #6E2C12);
+}
+
+.ol-thumb img,
+.cover-pick img {
+    display: block;
+    object-fit: cover;
+}
+
+.ol-thumb img {
+    width: 100%;
+    height: 100%;
+}
+
+.ol-text {
+    display: grid;
+    min-width: 0;
+}
+
+.ol-title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ol-sub {
+    color: var(--text-2);
+    font-size: 0.85rem;
+}
+
+.cover-pick {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.2rem;
+}
+
+.cover-pick[hidden] {
+    display: none;
+}
+
+.cover-pick img {
+    width: 2.5rem;
+    height: 3.75rem;
+    border-radius: 0.25rem;
+    box-shadow: 0 2px 6px rgba(var(--shadow-color), 0.25);
+}
+
+.cover-pick .link-button {
+    margin: 0 0 0 auto;
+}
+
 .form-message:empty {
     display: none;
 }

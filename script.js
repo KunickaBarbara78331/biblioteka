@@ -464,8 +464,8 @@ function actionButton(label, action, id) {
     return button;
 }
 
-function coverUrl(id) {
-    return `https://covers.openlibrary.org/b/id/${id}-M.jpg`;
+function coverUrl(id, size = 'M') {
+    return `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
 }
 
 function bookCover(book) {
@@ -741,8 +741,9 @@ document.addEventListener('click', (event) => {
     if (!opener) return;
     const form = document.querySelector(`#${opener.dataset.open}`);
     startAdd(form);
-    if (form === bookForm && state.authorId) {
-        bookForm.elements.author_id.value = state.authorId;
+    if (form === bookForm) {
+        prepareBookForm(null);
+        if (state.authorId) bookForm.elements.author_id.value = state.authorId;
     }
 });
 
@@ -786,6 +787,173 @@ authorForm.addEventListener('submit', async (event) => {
     }
 });
 
+const OL_SEARCH_URL = 'https://openlibrary.org/search.json';
+const titleInput = bookForm.elements.title;
+const titleHint = document.querySelector('#book-title-hint');
+const hintText = titleHint.textContent;
+const olList = document.querySelector('#ol-list');
+const coverPick = bookForm.querySelector('.cover-pick');
+let suggestions = [];
+let activeIndex = -1;
+let suggestTimer;
+let suggestController;
+
+function validCover(id) {
+    return Number.isInteger(id) && id > 0;
+}
+
+function setCover(id) {
+    bookForm.elements.cover_id.value = id || '';
+    coverPick.hidden = !id;
+    if (id) coverPick.querySelector('img').src = coverUrl(id, 'S');
+}
+
+function closeSuggestions() {
+    clearTimeout(suggestTimer);
+    suggestController?.abort();
+    suggestions = [];
+    activeIndex = -1;
+    olList.hidden = true;
+    olList.replaceChildren();
+    titleInput.setAttribute('aria-expanded', 'false');
+    titleInput.removeAttribute('aria-activedescendant');
+    titleHint.textContent = hintText;
+}
+
+function prepareBookForm(coverId) {
+    closeSuggestions();
+    setCover(coverId);
+}
+
+function suggestionOption(doc, index) {
+    const option = el('li', undefined, 'ol-option');
+    option.id = `ol-option-${index}`;
+    option.dataset.index = index;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
+    const thumb = el('span', undefined, 'ol-thumb');
+    if (validCover(doc.cover_i)) {
+        const img = el('img');
+        img.src = coverUrl(doc.cover_i, 'S');
+        img.alt = '';
+        img.width = 36;
+        img.height = 54;
+        thumb.append(img);
+    }
+    const author = doc.author_name ? doc.author_name[0] : 'autor nieznany';
+    const text = el('span', undefined, 'ol-text');
+    text.append(
+        el('span', doc.title, 'ol-title'),
+        el('span', [author, doc.first_publish_year].filter(Boolean).join(' · '), 'ol-sub'),
+    );
+    option.append(thumb, text);
+    return option;
+}
+
+function showSuggestions(docs) {
+    closeSuggestions();
+    if (docs.length === 0) {
+        titleHint.textContent = 'Brak podpowiedzi w Open Library. Możesz wpisać dane ręcznie.';
+        return;
+    }
+    suggestions = docs;
+    olList.append(...docs.map(suggestionOption));
+    olList.hidden = false;
+    titleInput.setAttribute('aria-expanded', 'true');
+    const word = docs.length === 1 ? 'podpowiedź' : 'podpowiedzi';
+    titleHint.textContent = `${docs.length} ${word} z Open Library: wybierz strzałkami i Enterem albo kliknij.`;
+}
+
+function olQuery(text) {
+    const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (words.length === 0) return '';
+    const last = words.pop();
+    return [...words.map((word) => `title:${word}`), `(title:${last} OR title:${last}*)`].join(' AND ');
+}
+
+async function fetchSuggestions(query) {
+    suggestController = new AbortController();
+    const params = new URLSearchParams({
+        q: query,
+        fields: 'title,author_name,first_publish_year,cover_i',
+        limit: 6,
+    });
+    titleHint.textContent = 'Szukam w Open Library…';
+    try {
+        const response = await fetch(`${OL_SEARCH_URL}?${params}`, { signal: suggestController.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        showSuggestions(data.docs);
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        console.error(error);
+        titleHint.textContent = 'Nie udało się połączyć z Open Library. Możesz wpisać dane ręcznie.';
+    }
+}
+
+function setActive(index) {
+    const options = olList.querySelectorAll('[role="option"]');
+    activeIndex = index;
+    options.forEach((option, i) => option.setAttribute('aria-selected', String(i === index)));
+    titleInput.setAttribute('aria-activedescendant', options[index].id);
+    options[index].scrollIntoView({ block: 'nearest' });
+}
+
+function pickSuggestion(index) {
+    const doc = suggestions[index];
+    titleInput.value = doc.title;
+    if (doc.first_publish_year) bookForm.elements.year.value = doc.first_publish_year;
+    if (validCover(doc.cover_i)) setCover(doc.cover_i);
+    const authorName = doc.author_name ? doc.author_name[0] : '';
+    const author = [...bookForm.elements.author_id.options].find((option) => {
+        return option.value && normalize(option.textContent) === normalize(authorName);
+    });
+    if (author) bookForm.elements.author_id.value = author.value;
+    closeSuggestions();
+    setFormMessage(bookForm, author || !authorName
+        ? 'Uzupełniono dane z Open Library. Sprawdź je i zapisz.'
+        : `Uzupełniono dane z Open Library. Autora „${authorName}” nie ma w katalogu: wybierz innego albo najpierw go dodaj.`);
+}
+
+titleInput.addEventListener('input', () => {
+    closeSuggestions();
+    const query = olQuery(titleInput.value);
+    if (titleInput.value.trim().length < 3 || !query) return;
+    suggestTimer = setTimeout(() => fetchSuggestions(query), 400);
+});
+
+titleInput.addEventListener('keydown', (event) => {
+    if (olList.hidden) return;
+    const last = suggestions.length - 1;
+    if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActive(activeIndex >= last ? 0 : activeIndex + 1);
+    } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActive(activeIndex <= 0 ? last : activeIndex - 1);
+    } else if (event.key === 'Enter' && activeIndex >= 0) {
+        event.preventDefault();
+        pickSuggestion(activeIndex);
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSuggestions();
+    }
+});
+
+titleInput.addEventListener('blur', closeSuggestions);
+
+olList.addEventListener('mousedown', (event) => event.preventDefault());
+
+olList.addEventListener('click', (event) => {
+    const option = event.target.closest('[role="option"]');
+    if (option) pickSuggestion(Number(option.dataset.index));
+});
+
+document.querySelector('#remove-cover').addEventListener('click', () => {
+    setCover(null);
+    titleInput.focus();
+});
+
 bookForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const formData = new FormData(bookForm);
@@ -793,6 +961,7 @@ bookForm.addEventListener('submit', async (event) => {
         title: formData.get('title').trim(),
         year: Number(formData.get('year')),
         author_id: Number(formData.get('author_id')),
+        cover_id: Number(formData.get('cover_id')) || null,
     };
     const errors = validateBook(data);
     showErrors(bookForm, errors);
@@ -803,7 +972,7 @@ bookForm.addEventListener('submit', async (event) => {
     setFormMessage(bookForm, 'Zapisywanie…');
     try {
         const editId = bookForm.dataset.editId;
-        const payload = { title: data.title, year: data.year, author_id: data.author_id };
+        const payload = { title: data.title, year: data.year, author_id: data.author_id, cover_id: data.cover_id };
         const [saved] = editId
             ? await apiSend(`books?id=eq.${editId}`, 'PATCH', payload)
             : await apiSend('books', 'POST', payload);
@@ -843,6 +1012,7 @@ booksList.addEventListener('click', async (event) => {
     const book = currentBooks.get(Number(button.dataset.id));
 
     if (button.dataset.action === 'edit') {
+        prepareBookForm(book.cover_id);
         startEdit(bookForm, book.id, {
             title: book.title,
             year: book.year,
