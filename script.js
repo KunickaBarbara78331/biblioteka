@@ -484,6 +484,10 @@ function closeMenus() {
     });
 }
 
+function normalize(text) {
+    return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l');
+}
+
 function buildBooksQuery() {
     const params = new URLSearchParams({
         select: '*,authors(name)',
@@ -495,7 +499,7 @@ function buildBooksQuery() {
         params.set('author_id', `eq.${state.authorId}`);
     }
     if (state.search) {
-        params.set('title', `ilike.*${state.search}*`);
+        params.set('title_search', `like.*${normalize(state.search)}*`);
     }
     return `books?${params}`;
 }
