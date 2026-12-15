@@ -1,0 +1,50 @@
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+async function request(path, options = {}) {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        signal: options.signal,
+        headers: { apikey: SUPABASE_KEY, ...options.headers },
+    });
+    const allowed = options.allowStatus || [];
+    if (!response.ok && !allowed.includes(response.status)) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    return response;
+}
+
+export async function api(path, options) {
+    const response = await request(path, options);
+    return response.json();
+}
+
+export async function apiWithCount(path, signal) {
+    const response = await request(path, {
+        signal,
+        headers: { Prefer: 'count=exact' },
+        allowStatus: [416],
+    });
+    const range = response.headers.get('Content-Range');
+    const total = Number(range.split('/')[1]);
+    const rows = response.status === 416 ? [] : await response.json();
+    return { rows, total };
+}
+
+export async function apiSend(path, method, body) {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        method,
+        headers: {
+            apikey: SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation',
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+        const details = await response.json().catch(() => ({}));
+        const error = new Error(details.message || `HTTP ${response.status}`);
+        error.status = response.status;
+        error.code = details.code;
+        throw error;
+    }
+    return response.status === 204 ? null : response.json();
+}

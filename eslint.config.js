@@ -7,7 +7,7 @@ export default [
         files: ['js/**/*.js'],
         languageOptions: {
             ecmaVersion: 'latest',
-            sourceType: 'script',
+            sourceType: 'module',
             globals: globals.browser,
         },
     },

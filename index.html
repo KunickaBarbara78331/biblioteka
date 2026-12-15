@@ -9,12 +9,17 @@
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap">
-        <link rel="stylesheet" href="./css/style.css">
+        <link rel="stylesheet" href="./css/base.css">
+        <link rel="stylesheet" href="./css/layout.css">
+        <link rel="stylesheet" href="./css/books.css">
+        <link rel="stylesheet" href="./css/hero.css">
+        <link rel="stylesheet" href="./css/author.css">
+        <link rel="stylesheet" href="./css/forms.css">
         <script>
             document.documentElement.dataset.theme = localStorage.getItem('theme')
                 ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         </script>
-        <script src="./js/script.js" defer></script>
+        <script type="module" src="./js/main.js"></script>
     </head>
 <body>
     <a class="skip-link" href="#main">Przejdź do treści</a>
