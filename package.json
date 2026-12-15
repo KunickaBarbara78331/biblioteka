@@ -5,8 +5,8 @@
   "scripts": {
     "lint": "npm run lint:html && npm run lint:js && npm run lint:css",
     "lint:html": "html-validate index.html",
-    "lint:js": "eslint script.js",
-    "lint:css": "stylelint style.css",
+    "lint:js": "eslint js",
+    "lint:css": "stylelint \"css/**/*.css\"",
     "test:a11y": "pa11y-ci"
   },
   "stylelint": {

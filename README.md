@@ -33,7 +33,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 ## Architektura
 
 ```
-przeglądarka: index.html + style.css + script.js   (GitHub Pages)
+przeglądarka: index.html, css/, js/, img/          (GitHub Pages)
         |                                              |
         |  fetch, JSON, GET / POST / PATCH / DELETE    |  fetch, GET: podpowiedzi i okładki
         v                                              v
@@ -47,7 +47,7 @@ PostgreSQL: authors 1 --- N books
 - **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
 - **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, work_key, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Para `(author_id, title_search)` jest unikalna, więc tej samej książki nie da się dodać dwa razy, także z inną wielkością liter lub bez ogonków („MORT” = „Mort”). Baza odrzuca duplikat błędem 23505 (HTTP 409), a formularz pokazuje komunikat przy tytule. Ten sam tytuł u innego autora jest dozwolony. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet. `work_key` to identyfikator dzieła w Open Library (np. `/works/OL2577482W`), sprawdzany przez `check` wyrażeniem regularnym.
 - **Wyszukiwanie bez polskich znaków.** `title_search` to kolumna generowana: baza sama wylicza ją z tytułu (`lower` i rozszerzenie `unaccent` w funkcji `immutable_unaccent`), np. „Ostatnie życzenie” → „ostatnie zyczenie”. Przeglądarka normalizuje wpisany tekst tak samo (`normalize('NFD')`), więc wyniki są te same z ogonkami i bez.
-- **Przepływ w `script.js`.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
+- **Przepływ w `js/script.js`.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
 - **Podpowiedzi z Open Library.** Pole tytułu to combobox (wzorzec ARIA: `role="combobox"`, `role="listbox"`, `aria-activedescendant`), obsługiwany myszą i klawiaturą. Zapytanie idzie po 400 ms przerwy w pisaniu, a nowsze przerywa starsze (`AbortController`). Open Library szuka całych słów, więc ostatnie, niedokończone słowo jest wysyłane także z gwiazdką: „ostatnie zy” → `title:ostatnie AND (title:zy OR title:zy*)`. Tekst jest dzielony na słowa z liter i cyfr, więc znaki składni wyszukiwarki nie trafiają do zapytania. Dane z zewnętrznego API są wyświetlane przez `textContent`, a numer okładki jest sprawdzany przed zapisem. Autor jest dobierany z katalogu po nazwisku (ta sama normalizacja co w wyszukiwarce). Podpowiedzi, które już są w katalogu, dostają oznaczenie „w katalogu”: jedno zapytanie pobiera książki autorów z listy (`author_id=in.(…)`), a przeglądarka porównuje je według tej samej reguły co baza (autor + tytuł bez wielkości liter i ogonków).
 - **Wybór okładki z wydań.** W Open Library jedno dzieło (np. „Ostatnie życzenie”) ma wiele wydań, a każde własną okładkę. Strona pobiera do 100 wydań dzieła (`/works/…/editions.json`), zbiera ich okładki bez powtórzeń i układa je tak: obecna, potem polskie wydania (`languages` = `/languages/pol`), potem pozostałe od najnowszych. Okładki to zwykłe przyciski radio w `fieldset`, więc strzałki i czytnik ekranu działają bez dodatkowego kodu. Dzieło jest znane z wybranej podpowiedzi albo z kolumny `work_key`, a dla książek wpisanych ręcznie strona szuka go po tytule i autorze i pokazuje, co znalazła, bo wyszukiwanie czasem myli dzieła. Okładki ładują się dopiero przy przewijaniu (`loading="lazy"`), a puste obrazki z Covers API są pomijane.
 - **Półki w `localStorage`.** Oznaczenia „ulubiona” i „przeczytana” są prywatne dla przeglądarki, więc nie trafiają do bazy. To tablice id w JSON pod kluczami `biblioteka.favorites` i `biblioteka.read`, a w kodzie zbiory `Set`. Uszkodzone dane są pomijane bez błędu. Półka filtruje książki w zapytaniu do bazy (`id=in.(…)`), więc paginacja, licznik wyników, sortowanie i wyszukiwanie działają na półce tak samo jak na całym katalogu.
@@ -56,12 +56,13 @@ PostgreSQL: authors 1 --- N books
 ## Struktura
 
 ```
-index.html      układ strony
-style.css       wygląd: zmienne kolorów, tryb ciemny, siatka, okna
-script.js       logika: zapytania do API, stan w URL, renderowanie, formularze
-favicon.svg     ikona karty
-sql/schema.sql  tabele, ograniczenia i polityki dostępu
-sql/seed.sql    dane startowe: 20 autorów i 110 książek
+index.html          układ strony
+css/style.css       wygląd: zmienne kolorów, tryb ciemny, siatka, okna
+js/script.js        logika: zapytania do API, stan w URL, renderowanie, formularze
+img/favicon.svg     ikona karty
+sql/schema.sql      tabele, ograniczenia i polityki dostępu
+sql/seed.sql        dane startowe: 20 autorów i 110 książek
+docs/               zrzut ekranu do README
 
 .github/workflows/kontrola.yml  automatyczna kontrola jakości (GitHub Actions)
 package.json                    narzędzia kontroli i skrypty npm (tylko do sprawdzania kodu, strona ich nie potrzebuje)
@@ -81,7 +82,7 @@ python3 -m http.server 8000
 
 i otwarcie http://localhost:8000.
 
-Własna baza: w Supabase w SQL Editor uruchom `sql/schema.sql`, potem `sql/seed.sql`, a na początku `script.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
+Własna baza: w Supabase w SQL Editor uruchom `sql/schema.sql`, potem `sql/seed.sql`, a na początku `js/script.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
 
 ## Dostępność
 
