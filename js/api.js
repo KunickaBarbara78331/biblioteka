@@ -2,13 +2,25 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { accessToken, forgetSession } from './auth.js';
 
 async function request(path, options = {}) {
+    const headers = { apikey: SUPABASE_KEY, ...options.headers };
+    if (options.signedIn) {
+        const token = await accessToken();
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
+    }
     const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
         signal: options.signal,
-        headers: { apikey: SUPABASE_KEY, ...options.headers },
+        headers,
     });
+    if (response.status === 401 && options.signedIn) {
+        forgetSession();
+    }
     const allowed = options.allowStatus || [];
     if (!response.ok && !allowed.includes(response.status)) {
-        throw new Error(`HTTP ${response.status}`);
+        const error = new Error(`HTTP ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
     return response;
 }

@@ -15,6 +15,7 @@
         <link rel="stylesheet" href="./css/hero.css">
         <link rel="stylesheet" href="./css/author.css">
         <link rel="stylesheet" href="./css/forms.css">
+        <link rel="stylesheet" href="./css/panel.css">
         <script>
             document.documentElement.dataset.theme = localStorage.getItem('theme')
                 ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -25,7 +26,10 @@
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <section class="edit-bar signed-in-only" aria-label="Tryb edycji" tabindex="-1">
         <p><span aria-hidden="true">&#x270E;</span> <strong>Tryb edycji</strong> · <span id="edit-bar-email"></span></p>
-        <button type="button" id="end-edit-button">Zakończ edycję</button>
+        <div class="edit-bar-actions">
+            <a id="panel-link" href="?view=panel">Panel</a>
+            <button type="button" id="end-edit-button">Zakończ edycję</button>
+        </div>
     </section>
 
     <header class="topbar">
@@ -115,6 +119,24 @@
                 <nav class="pagination" aria-label="Strony listy książek">
                     <ul id="pagination"></ul>
                 </nav>
+            </section>
+
+            <section id="panel" class="panel" aria-labelledby="panel-title">
+                <h2 id="panel-title" tabindex="-1">Panel redakcji</h2>
+                <p class="panel-lead">Widoczny tylko w trybie edycji.</p>
+                <section class="history" aria-labelledby="history-title">
+                    <div class="history-head">
+                        <h3 id="history-title">Historia zmian</h3>
+                        <div class="history-filter" role="group" aria-label="Pokaż zmiany">
+                            <button type="button" data-table="" aria-pressed="true">Wszystko</button>
+                            <button type="button" data-table="books" aria-pressed="false">Książki</button>
+                            <button type="button" data-table="authors" aria-pressed="false">Autorzy</button>
+                        </div>
+                    </div>
+                    <p id="history-status" class="status" role="status" aria-live="polite"></p>
+                    <div id="history-list"></div>
+                    <button type="button" id="history-more" class="button secondary" hidden>Pokaż starsze</button>
+                </section>
             </section>
 
             <dialog id="book-dialog" aria-labelledby="book-form-title">

@@ -1,0 +1,185 @@
+:root {
+    --added-bg: #DDEFE1;
+    --added-text: #1C5A2C;
+    --deleted-bg: #F7DFDB;
+    --deleted-text: #8A2A1D;
+}
+
+[data-theme="dark"] {
+    --added-bg: #1E3A26;
+    --added-text: #A8DDB5;
+    --deleted-bg: #4A1F1A;
+    --deleted-text: #F2B8B0;
+}
+
+:root:not([data-signed-in]) .panel,
+:root:not([data-view="panel"]) .panel {
+    display: none;
+}
+
+:root[data-signed-in][data-view="panel"] :is(#hero, #author-details, #books-section, .sidebar, .search) {
+    display: none;
+}
+
+:root[data-signed-in][data-view="panel"] :is(main, .site-footer) {
+    grid-column: 1 / -1;
+}
+
+:root[data-signed-in][data-view="panel"] .topbar-actions {
+    grid-column: -2;
+}
+
+.panel {
+    max-width: 52rem;
+}
+
+.panel > h2 {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 2rem;
+}
+
+.panel-lead {
+    margin: 0 0 1.75rem;
+    color: var(--text-2);
+}
+
+.history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.history-head h3 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.history-filter {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 0.6rem;
+    background: var(--chip);
+}
+
+.history-filter button {
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.history-filter button[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(var(--shadow-color), 0.15);
+}
+
+.history-day {
+    margin: 1.4rem 0 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+.history-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+}
+
+.history-item {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+}
+
+.history-item + .history-item {
+    border-top: 1px solid var(--line);
+}
+
+.history-item:focus-visible {
+    outline-offset: -3px;
+    border-radius: 0.9rem;
+}
+
+.history-time {
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-what,
+.history-who {
+    margin: 0;
+}
+
+.history-who {
+    color: var(--text-2);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.history-changes {
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+}
+
+.history-changes del {
+    color: var(--text-2);
+}
+
+.history-changes ins {
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.badge {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    vertical-align: 0.1em;
+}
+
+.badge.added {
+    background: var(--added-bg);
+    color: var(--added-text);
+}
+
+.badge.edited {
+    background: var(--chip);
+    color: var(--text);
+}
+
+.badge.deleted {
+    background: var(--deleted-bg);
+    color: var(--deleted-text);
+}
+
+#history-more {
+    margin-top: 1rem;
+}
+
+#history-more[hidden] {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    .history-item {
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+    }
+}

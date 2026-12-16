@@ -52,3 +52,58 @@ create policy "signed in can update" on books
   for update to authenticated using (true) with check (true);
 create policy "signed in can delete" on books
   for delete to authenticated using (true);
+
+create table audit_log (
+  id bigint generated always as identity primary key,
+  changed_at timestamptz not null default now(),
+  user_id uuid default auth.uid(),
+  user_email text default (auth.jwt() ->> 'email'),
+  table_name text not null check (table_name in ('authors', 'books')),
+  action text not null check (action in ('INSERT', 'UPDATE', 'DELETE')),
+  record_id bigint not null,
+  old_data jsonb,
+  new_data jsonb
+);
+
+create index audit_log_changed_at_idx on audit_log (changed_at desc);
+create index audit_log_record_idx on audit_log (table_name, record_id);
+
+alter table audit_log enable row level security;
+
+revoke all on audit_log from anon, authenticated;
+grant select on audit_log to authenticated;
+
+create policy "signed in can read history" on audit_log
+  for select to authenticated using (true);
+
+create function public.log_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.audit_log (table_name, action, record_id, new_data)
+    values (tg_table_name, tg_op, new.id, to_jsonb(new));
+  elsif tg_op = 'UPDATE' then
+    if old is not distinct from new then
+      return null;
+    end if;
+    insert into public.audit_log (table_name, action, record_id, old_data, new_data)
+    values (tg_table_name, tg_op, new.id, to_jsonb(old), to_jsonb(new));
+  else
+    insert into public.audit_log (table_name, action, record_id, old_data)
+    values (tg_table_name, tg_op, old.id, to_jsonb(old));
+  end if;
+  return null;
+end;
+$$;
+
+create trigger authors_history
+  after insert or update or delete on authors
+  for each row execute function public.log_change();
+
+create trigger books_history
+  after insert or update or delete on books
+  for each row execute function public.log_change();

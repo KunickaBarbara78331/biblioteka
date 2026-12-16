@@ -15,6 +15,7 @@ Katalog fantastyki i science fiction: autorzy, książki i okładki w jednej apl
 - wyszukiwanie po tytule (także bez polskich znaków: „zycz” znajdzie „Ostatnie życzenie”), filtr po autorze, sortowanie i paginacja, a stan zapisany w adresie URL (działają przyciski Wstecz i Dalej oraz linki do konkretnego widoku)
 - alfabet polski przy sortowaniu (Ś po S, Ż po Z)
 - przeglądanie dla wszystkich, a dodawanie, edycja i usuwanie autorów i książek w trybie edycji, po zalogowaniu (konta zakłada właścicielka, rejestracji nie ma)
+- panel redakcji w trybie edycji: historia zmian (kto, kiedy i co zmienił, np. „rok: 1989 → 1990”) z filtrem książki / autorzy i doładowywaniem starszych wpisów
 - okna dialogowe z walidacją pól
 - podpowiedzi z Open Library przy wpisywaniu tytułu: wybór podpowiedzi uzupełnia tytuł, rok, autora i okładkę, a książki, które już są w katalogu, są oznaczone
 - wybór okładki spośród wszystkich wydań książki w Open Library, polskie wydania na początku, przy dodawaniu i przy edycji
@@ -43,13 +44,15 @@ Supabase Auth    Supabase Data API (PostgREST)   Open Library
                  zapis z tokenem JWT             covers.openlibrary.org
                        |
                        v
-PostgreSQL: authors 1 --- N books, polityki RLS
+PostgreSQL: authors 1 --- N books, polityki RLS,
+            wyzwalacze zapisujące historię zmian (audit_log)
 ```
 
 - **Frontend bez serwera aplikacji.** GitHub Pages wysyła tylko pliki statyczne, cała logika działa w przeglądarce. REST API Supabase powstaje automatycznie z tabel, więc nie ma własnego backendu.
 - **Model danych.** `authors (id, name, country)` oraz `books (id, title, year, author_id, cover_id, work_key, title_search)`. Relacja 1:N przez klucz obcy `author_id` z `on delete restrict`: autora z książkami nie da się usunąć, baza zwraca błąd 23503, a strona pokazuje zrozumiały komunikat. Ograniczenia `check` pilnują poprawności danych także wtedy, gdy ktoś pominie formularz. Para `(author_id, title_search)` jest unikalna, więc tej samej książki nie da się dodać dwa razy, także z inną wielkością liter lub bez ogonków („MORT” = „Mort”). Baza odrzuca duplikat błędem 23505 (HTTP 409), a formularz pokazuje komunikat przy tytule. Ten sam tytuł u innego autora jest dozwolony. Kolumny `title` i `name` mają polską collation (`pl-PL-x-icu`), więc sortowanie zna polski alfabet. `work_key` to identyfikator dzieła w Open Library (np. `/works/OL2577482W`), sprawdzany przez `check` wyrażeniem regularnym.
 - **Wyszukiwanie bez polskich znaków.** `title_search` to kolumna generowana: baza sama wylicza ją z tytułu (`lower` i rozszerzenie `unaccent` w funkcji `immutable_unaccent`), np. „Ostatnie życzenie” → „ostatnie zyczenie”. Przeglądarka normalizuje wpisany tekst tak samo (`normalize('NFD')`), więc wyniki są te same z ogonkami i bez.
 - **Logowanie i uprawnienia.** Czytać może każdy, a zapisywać tylko zalogowani. Logowanie to `POST /auth/v1/token?grant_type=password` z e-mailem i hasłem; Supabase Auth zwraca token JWT (ważny godzinę) i refresh token. Każde zapytanie zapisujące wysyła nagłówek `Authorization: Bearer <token>`, a token wygasający w ciągu minuty jest najpierw odświeżany (`grant_type=refresh_token`). Sesja jest w `localStorage`, więc odświeżenie strony nie wylogowuje. O dostępie decyduje baza, nie strona: rola `anon` (sam klucz publishable) ma tylko `SELECT`, bo prawa `INSERT`, `UPDATE` i `DELETE` są jej odebrane (`revoke`), a polityki RLS pozwalają zapisywać tylko roli `authenticated`. Zapis bez logowania kończy się błędem 401, także wysłany z pominięciem strony, np. curlem. Ukrywanie przycisków (atrybut `data-signed-in` na `<html>` i klasy `signed-in-only` / `signed-out-only`) to tylko wygoda, nie zabezpieczenie.
+- **Historia zmian.** Każde dodanie, edycję i usunięcie zapisuje baza, nie strona: wyzwalacze `after insert or update or delete ... for each row` na tabelach `authors` i `books` wywołują funkcję `log_change()`, która wstawia do tabeli `audit_log` operację, czas, e-mail z tokenu (`auth.jwt() ->> 'email'`) i cały wiersz przed zmianą i po niej (`jsonb`). Dzięki temu do historii trafia także zmiana wysłana z pominięciem strony. Edycja, która niczego nie zmienia, nie tworzy wpisu. Panel pobiera po 20 wpisów, a „Pokaż starsze” dociąga kolejne po identyfikatorze (`id=lt.…`), więc wpisy dodane w międzyczasie nie przesuwają listy, jak przy `offset`. Panel to kolejny stan w adresie (`?view=panel`), widoczny tylko po zalogowaniu.
 - **Moduły JavaScript.** Kod jest podzielony na moduły ES (`<script type="module">`, `import` / `export`), każdy z jednym zadaniem. Zależności idą w jedną stronę, bez cykli: na dole konfiguracja i funkcje pomocnicze, wyżej widoki (lista książek, autorzy, baner), na górze edytory i `main.js`, który uruchamia stronę. Każdy moduł ma własny zakres, więc nic nie trafia do zmiennych globalnych, a ESLint sprawdza, czy każdy import istnieje i jest używany.
 - **Przepływ danych.** Stan widoku (autor, wyszukiwana fraza, półka, sortowanie, strona) trafia do adresu URL (`history.pushState`), z niego powstaje zapytanie do API (`author_id=eq.…`, `title_search=like.*…*`, `order` z wybranego sortowania, `limit` i `offset`, liczba wszystkich wyników z nagłówka `Content-Range`), a odpowiedź jest renderowana przez `createElement` i `textContent`, bez `innerHTML`. Autor jest dołączany do książki w jednym zapytaniu (`select=*,authors(name)`).
 - **Podpowiedzi z Open Library.** Pole tytułu to combobox (wzorzec ARIA: `role="combobox"`, `role="listbox"`, `aria-activedescendant`), obsługiwany myszą i klawiaturą. Zapytanie idzie po 400 ms przerwy w pisaniu, a nowsze przerywa starsze (`AbortController`). Open Library szuka całych słów, więc ostatnie, niedokończone słowo jest wysyłane także z gwiazdką: „ostatnie zy” → `title:ostatnie AND (title:zy OR title:zy*)`. Tekst jest dzielony na słowa z liter i cyfr, więc znaki składni wyszukiwarki nie trafiają do zapytania. Dane z zewnętrznego API są wyświetlane przez `textContent`, a numer okładki jest sprawdzany przed zapisem. Autor jest dobierany z katalogu po nazwisku (ta sama normalizacja co w wyszukiwarce). Podpowiedzi, które już są w katalogu, dostają oznaczenie „w katalogu”: jedno zapytanie pobiera książki autorów z listy (`author_id=in.(…)`), a przeglądarka porównuje je według tej samej reguły co baza (autor + tytuł bez wielkości liter i ogonków).
@@ -68,6 +71,7 @@ css/books.css           lista książek: karty i lista, okładki, półki, menu,
 css/hero.css            baner z wachlarzem okładek i losowaniem
 css/author.css          nagłówek strony autora
 css/forms.css           okna dialogowe, formularze, podpowiedzi, wybór okładki
+css/panel.css           panel redakcji i historia zmian
 
 js/main.js              start strony i przyciski Wstecz / Dalej
 js/config.js            adresy Supabase i Open Library, liczba książek na stronie
@@ -90,9 +94,11 @@ js/book-editor.js       dodawanie, edycja i usuwanie książek
 js/suggestions.js       podpowiedzi tytułów z Open Library
 js/cover-picker.js      wybór okładki spośród wydań
 js/theme.js             tryb jasny i ciemny
+js/panel.js             przełączanie między katalogiem a panelem redakcji
+js/history.js           historia zmian: pobieranie, filtr, opis zmian
 
 img/favicon.svg         ikona karty
-sql/schema.sql          tabele, ograniczenia i polityki dostępu
+sql/schema.sql          tabele, ograniczenia, polityki dostępu i historia zmian
 sql/seed.sql            dane startowe: 20 autorów i 110 książek
 docs/                   zrzut ekranu do README
 
@@ -116,7 +122,7 @@ i otwarcie http://localhost:8000. Strona używa modułów JavaScript, więc nie 
 
 Własna baza:
 
-1. W Supabase w SQL Editor uruchom `sql/schema.sql` (tabele, ograniczenia, prawa i polityki RLS), potem `sql/seed.sql`.
+1. W Supabase w SQL Editor uruchom `sql/schema.sql` (tabele, ograniczenia, prawa, polityki RLS i wyzwalacze historii zmian), potem `sql/seed.sql`.
 2. W Authentication wyłącz rejestrację („Allow new users to sign up”) i logowanie anonimowe, a w Users dodaj konto (Add user, z „Auto Confirm User”).
 3. W `js/config.js` wpisz adres projektu (`SUPABASE_URL`) i klucz publishable (`SUPABASE_KEY`).
 
@@ -161,6 +167,7 @@ npm run test:a11y
 - **Dwie warstwy w bazie:** prawa do tabel (`grant` / `revoke`) mówią, jakie operacje rola może wykonać w ogóle, a polityki RLS, których wierszy dotyczą. Bez `revoke` sama polityka RLS przy `UPDATE` i `DELETE` od niezalogowanego nie zwraca błędu, tylko zmienia 0 wierszy.
 - **Polityki:** `select` dla `anon` i `authenticated`, a `insert`, `update` i `delete` tylko dla `authenticated`, po jednej polityce na operację (każda odpowiada jednej metodzie HTTP).
 - **Kto ma konto:** rejestracja jest wyłączona, konta zakłada właścicielka w panelu Supabase. Logowanie anonimowe też jest wyłączone, bo anonimowy użytkownik dostaje rolę `authenticated`.
+- **Historia zmian tylko do odczytu:** `audit_log` ma RLS i jedną politykę `select` dla `authenticated`. Rola `anon` nie ma do niej żadnych praw (401), a zalogowani nie mogą dopisać, zmienić ani usunąć wpisu (403). Wpisy tworzy tylko funkcja wyzwalacza: ma `security definer`, czyli działa z prawami właściciela bazy, i `set search_path = ''`, więc używa wyłącznie pełnych nazw (`public.audit_log`). Zmiany zrobione w panelu Supabase też trafiają do historii, bez e-maila (na stronie: „panel Supabase”).
 - **Token po wylogowaniu:** wylogowanie unieważnia refresh token, ale wydany już token JWT działa do końca ważności (do godziny), bo API sprawdza tylko jego podpis i datę.
 - **Możliwe rozszerzenia:** właściciel rekordu (kolumna `created_by` i polityka `using (created_by = auth.uid())`) albo tabela redaktorów, gdyby rejestracja była otwarta.
 

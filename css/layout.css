@@ -38,15 +38,26 @@
     white-space: nowrap;
 }
 
-.edit-bar button {
+.edit-bar-actions {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+}
+
+.edit-bar button,
+.edit-bar a {
     flex: none;
     padding: 0.2rem 0.9rem;
     background: transparent;
     color: inherit;
     border: 1px solid currentColor;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
 }
 
-.edit-bar button:hover {
+.edit-bar button:hover,
+.edit-bar a:hover {
     background: var(--bg);
     color: var(--text);
 }

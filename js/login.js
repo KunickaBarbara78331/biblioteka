@@ -1,5 +1,6 @@
 import { signIn, signOut, signedInEmail } from './auth.js';
 import { showErrors, setFormMessage, startAdd, toast } from './ui.js';
+import { showView } from './panel.js';
 
 const editModeButton = document.querySelector('#edit-mode-button');
 const editBar = document.querySelector('.edit-bar');
@@ -59,6 +60,7 @@ loginForm.addEventListener('submit', async (event) => {
     try {
         await signIn(data.email, data.password);
         showEmail();
+        showView();
         loginForm.reset();
         loginForm.closest('dialog').close();
         editBar.focus();
